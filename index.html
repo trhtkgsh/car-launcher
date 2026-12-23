@@ -16,7 +16,7 @@
 <header class="wrap top"><a class="brand" href="./"><img src="icon.svg" width="40" height="40" alt="">מסך הרכב</a><nav><a href="#nav">ניווט</a><a href="#look">עיצוב</a><a href="#maps">מפות</a><a class="button" href="simulator.html"><svg viewBox="0 0 24 24" data-icon="play"></svg>סימולטור</a></nav></header>
 <main id="road">
 <svg id="route" aria-hidden="true"><path class="base"/><path class="done"/></svg>
-<div id="driver" aria-hidden="true"><i></i><span></span></div>
+<div id="driver" aria-hidden="true"><i></i><span><svg viewBox="25 14 34 50"><path d="M42 17l17 44-17-8-17 8z"/></svg></span></div>
 
 <section class="hero wrap">
 <div class="words"><h1>מסך אחד לכל הנסיעה</h1>
@@ -33,24 +33,14 @@
 <figure class="unit"><img loading="lazy" src="img/nav.webp" width="1600" height="900" alt="מסך הניווט: פנייה שמאלה בעוד 1.6 קילומטר, שעת הגעה ומרחק"></figure>
 </section>
 
-<section class="stop flip wrap" id="car" data-stop>
-<div class="words"><h2>הרכב שלך על המפה</h2>
-<p>במקום חץ, אפשר לראות את הרכב עצמו מלמעלה. בחר כאן, והוא יחליף את הרכב שנוסע איתך בדף.</p></div>
-<div class="garage" role="radiogroup" aria-label="הסימון במפה">
-<button role="radio" data-car="arrow"><span class="spot"><svg viewBox="25 14 34 50"><path d="M42 17l17 44-17-8-17 8z"/></svg></span>חץ</button>
-<button role="radio" data-car="civic"><span class="spot"><img src="demo/car-civic.svg" alt=""></span>הונדה סיוויק<small>כסופה, 2007</small></button>
-<button role="radio" data-car="jazz"><span class="spot"><img src="demo/car-jazz.svg" alt=""></span>הונדה ג'אז<small>לבנה, 2011</small></button>
-</div>
-</section>
-
-<section class="stop wrap" id="look" data-stop>
+<section class="stop flip wrap" id="look" data-stop>
 <div class="words"><h2>נראה כמו שאתה רוצה</h2>
 <p>גוררים פנל למקום אחר, מגדילים, מסתירים. בוחרים צבע, רקע או תמונה משלך, ומעטפת כהה, בהירה או כזאת שמתחלפת עם השקיעה.</p>
 <a class="try" href="simulator.html#look"><svg viewBox="0 0 24 24" data-icon="palette"></svg>לעצב מסך משלך</a></div>
 <div class="looks"><figure class="unit"><img loading="lazy" src="img/light.webp" width="1600" height="900" alt="מסך הבית במעטפת בהירה עם רקע הרים"></figure><figure class="unit"><img loading="lazy" src="img/dusk.webp" width="1600" height="900" alt="מסך הבית במעטפת כהה עם רקע ערב"></figure></div>
 </section>
 
-<section class="stop flip wrap" id="music" data-stop>
+<section class="stop wrap" id="music" data-stop>
 <div class="words"><h2>ממשיך מאיפה שעצרת</h2>
 <p>מוזיקה וסרטונים מהזיכרון ומכונן USB. המסך זוכר היכן כל קובץ נמצא, מה חדש, מה באמצע ומה כבר נצפה, גם כשהכונן לא מחובר.</p>
 <ul><li><svg viewBox="0 0 24 24" data-icon="folder"></svg>תיקיות, אלבומים ואמנים</li><li><svg viewBox="0 0 24 24" data-icon="radio"></svg>תחנות רדיו שמורות, עם שם לכל תחנה</li></ul>
@@ -58,7 +48,7 @@
 <div class="looks"><figure class="unit"><img loading="lazy" src="img/music.webp" width="1600" height="900" alt="נגן המוזיקה"></figure><figure class="unit"><img loading="lazy" src="img/media.webp" width="1600" height="900" alt="ספריית המדיה לפי כוננים ותיקיות"></figure></div>
 </section>
 
-<section class="stop wrap" id="phone" data-stop>
+<section class="stop flip wrap" id="phone" data-stop>
 <div class="words"><h2>חיוג בלי לחפש</h2>
 <p>מועדפים בלחיצה אחת, אנשי קשר, שיחות אחרונות, וחייגן שמוצא שם גם לפי האותיות שעל המקשים.</p>
 <a class="try" href="simulator.html#phone"><svg viewBox="0 0 24 24" data-icon="phone"></svg>לנסות את החייגן</a></div>
@@ -78,7 +68,7 @@
 <p>המידע נשאר במכשיר: אין חשבון, אין פרסומות, והאינטרנט משמש רק להורדת מפות כשמבקשים.</p></section>
 
 <footer class="wrap"><p>תמונות המסך צולמו מהסימולטור. נתוני המפה: <a href="https://www.openstreetmap.org/copyright" dir="ltr">© OpenStreetMap contributors</a>, ברישיון ODbL. אריחי המפה מבוססים על <a href="https://protomaps.com" dir="ltr">Protomaps</a>, והתצוגה על <a href="https://maplibre.org" dir="ltr">MapLibre</a>.</p>
-<p>הונדה, סיוויק וג'אז הם סימני מסחר של Honda. לאתר אין קשר אליה, וציורי הרכבים נוצרו עבורו.</p></footer>
+</footer>
 <script type="module" src="site.js"></script>
 </body>
 </html>

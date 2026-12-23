@@ -1,7 +1,7 @@
 // An interactive copy of the launcher's screens. Nothing here reaches a real car, phone or radio.
 import { ICONS } from './icons.js';
 import { COLUMNS, ROWS, SMALLEST, move, resize, add, colours, sunIsUp } from './rules.js';
-import { Drive, kmText, timeText, markerPicture } from './drive.js';
+import { Drive, kmText, timeText } from './drive.js';
 
 const $ = (q, from = document) => from.querySelector(q);
 const unit = $('#unit'), stage = $('#stage'), outside = $('#outside');
@@ -15,7 +15,6 @@ const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const PANELS = { map: ['מפה', 'map'], clock: ['שעון', 'clock'], music: ['מוזיקה', 'song'], media: ['המשך צפייה', 'video'], radio: ['רדיו', 'radio'], phone: ['טלפון', 'phone'], speed: ['מהירות', 'gauge'], shortcuts: ['קיצורי דרך', 'apps'] };
 const PLACES = { nav: ['ניווט', 'navigation'], phone: ['טלפון', 'phone'], music: ['מוזיקה', 'song'], radio: ['רדיו', 'radio'], media: ['ספריית מדיה', 'video'], settings: ['הגדרות', 'settings'], edit: ['עיצוב', 'edit'], apps: ['הכול', 'apps'] };
 const COLOURS = { '#f0a83a': 'ענבר', '#4cc9b0': 'טורקיז', '#6f9dff': 'כחול', '#b48cff': 'סגול', '#ff7f6b': 'אלמוג', '#7ccf6a': 'ירוק', '#ff8fb8': 'ורוד', '#d9d4c8': 'חול' };
-const MARKERS = { arrow: 'חץ', civic: 'סיוויק', jazz: "ג'אז" };
 const SCENES = {
   hills: ['הרים', ['#a9cdea', '#f4dfc5', '#8fa9bd', '#6d8a86'], ['#16233c', '#3b4a66', '#1a2740', '#0e1626']],
   dusk: ['ערב', ['#f3c9a5', '#f7e9d2', '#cf9d8c', '#a87a78'], ['#2a1633', '#9a4a43', '#331c36', '#190f1f']],
@@ -24,7 +23,7 @@ const SCENES = {
 const place = (id, column, row, width, height) => ({ id, column, row, width, height });
 const DEFAULTS = () => ({
   layout: [place('map', 0, 0, 5, 5), place('clock', 5, 0, 4, 3), place('music', 9, 0, 3, 3), place('media', 5, 3, 3, 2), place('radio', 8, 3, 2, 2), place('speed', 10, 3, 2, 2), place('shortcuts', 0, 5, 12, 1)],
-  look: { mode: 'dark', accent: '#f0a83a', background: 'plain', opacity: 90, marker: 'arrow' }, shortcuts: ['nav', 'phone', 'music', 'settings', 'edit', 'apps'], turns: true,
+  look: { mode: 'dark', accent: '#f0a83a', background: 'plain', opacity: 90 }, shortcuts: ['nav', 'phone', 'music', 'settings', 'edit', 'apps'], turns: true,
 });
 const song = (title, artist, album, folder, length, drive = 'זיכרון המכשיר') => ({ title, artist, album, folder, length, drive });
 const SONGS = [
@@ -46,7 +45,7 @@ const DATA = () => ({
   stations: [{ mhz: 91.1, name: 'תחנת דוגמה' }, { mhz: 95.0, name: 'קול הדרך' }, { mhz: 104.5, name: 'צליל נקי' }],
 });
 
-// ?show=nav&car=civic opens a screen directly; &bare=1 is only the unit's own screen, as for the site's pictures.
+// ?show=nav opens a screen directly; &bare=1 is only the unit's own screen, as for the site's pictures.
 const asked = new URLSearchParams(location.search), bare = asked.has('bare');
 let settings = (bare ? null : load()) ?? DEFAULTS();
 let data = DATA();
@@ -110,10 +109,10 @@ const FACES = {
 const compass = () => `<button class="icon-btn solid" data-do="turns" aria-label="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}" title="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}"><span id="needle" class="${drive.turns ? 'accent' : ''}" style="display:flex">${icon('compass')}</span></button>`;
 function nextTurn() {
   const p = drive.nav.progress;
-  if (drive.nav.stage !== 'DRIVING' || !p) return `<span class="tag">${icon('position')}<span>${drive.gps ? 'המיקום שלי' : 'אין קליטת GPS'}</span></span>`;
-  return `<button class="row card" style="flex-direction:row;padding:8px 14px;width:100%" data-do="go" data-arg="nav">${turnSvg(p.step, 52)}<span class="grow"><span class="big" style="display:block">${kmText(p.left)}</span><span class="muted one" style="display:block">${p.step.road}</span></span></button>`;
+  if (drive.nav.stage !== 'DRIVING' || !p) return `<span class="tag">${icon('position')}<span>${drive.live ? 'המיקום שלי' : 'אין קליטת GPS'}</span></span>`;
+  return `<button class="row card" style="flex-direction:row;padding:8px 14px;width:100%" data-do="go" data-arg="nav">${turnSvg(p.step, 52)}<span class="grow"><span class="big${drive.live ? '' : ' muted'}" style="display:block">${kmText(p.left)}</span><span class="muted one" style="display:block">${drive.live ? p.step.road : 'אין קליטת GPS'}</span></span></button>`;
 }
-const guideCard = () => { const p = drive.nav.progress; return p ? `<div class="card"><div class="row" style="gap:18px">${turnSvg(p.step, 84)}<span style="font-size:52px;font-weight:600">${kmText(p.left)}</span></div><div style="font-size:28px">${p.step.turn === 'ARRIVE' ? 'אל היעד' : p.step.text}</div></div>${p.then ? `<div class="tag" style="margin-top:8px;border-radius:14px;padding:10px 18px"><span class="muted">ואחר כך</span>${turnSvg(p.then, 34)}</div>` : ''}` : ''; };
+const guideCard = () => { const p = drive.nav.progress; return p ? `<div class="card"><div class="row" style="gap:18px">${turnSvg(p.step, 84)}<span class="${drive.live ? '' : 'muted'}" style="font-size:52px;font-weight:600">${kmText(p.left)}</span></div><div style="font-size:28px">${p.step.turn === 'ARRIVE' ? 'אל היעד' : p.step.text}</div></div>${p.then ? `<div class="tag" style="margin-top:8px;border-radius:14px;padding:10px 18px"><span class="muted">ואחר כך</span>${turnSvg(p.then, 34)}</div>` : ''}` : ''; };
 const clockAt = s => new Date(Date.now() + s * 1000).toTimeString().slice(0, 5);
 const leftCard = () => { const p = drive.nav.progress; return p ? `<div class="row" style="justify-content:space-between"><span class="big">${clockAt(p.seconds)}</span><span class="muted">${timeText(p.seconds)}</span><span class="muted">${kmText(p.metres)}</span></div>` : ''; };
 
@@ -137,7 +136,6 @@ function panel(p, height, editing) {
 function lookSheet() {
   const l = settings.look, mark = `<span class="mark">${icon('done', 24)}</span>`;
   return `<h3>מעטפת</h3>${[['dark', 'כהה', 'moon'], ['light', 'בהירה', 'sun'], ['auto', 'אוטומטית לפי השקיעה', 'sunset']].map(([id, name, i]) => `<button class="choice" data-do="look" data-key="mode" data-arg="${id}">${icon(i)}<span class="grow">${name}</span>${l.mode === id ? icon('done') : ''}</button>`).join('')}
-<h3>הסימון במפה</h3><div class="markers">${Object.entries(MARKERS).map(([id, name]) => `<button data-do="look" data-key="marker" data-arg="${id}" class="${(l.marker ?? 'arrow') === id ? 'on' : ''}"><span class="marker"><i></i><span>${markerPicture(id)}</span></span>${name}</button>`).join('')}</div>
 <h3>צבע</h3><div class="swatches">${Object.entries(COLOURS).map(([c, name]) => `<button aria-label="${name}" title="${name}" class="${l.accent === c ? 'on' : ''}" style="background-color:${c}" data-do="look" data-key="accent" data-arg="${c}">${l.accent === c ? mark : ''}</button>`).join('')}</div>
 <label class="row"><span class="grow">צבע חופשי</span><input type="color" id="free" value="${l.accent}" style="width:120px;height:56px"></label>
 <h3>רקע</h3><div class="pics"><button data-do="look" data-key="background" data-arg="plain" class="${l.background === 'plain' ? 'on' : ''}" style="background:var(--bg)"><span>חלק</span></button>${Object.entries(SCENES).map(([id, [name]]) => `<button data-do="look" data-key="background" data-arg="${id}" class="${l.background === id ? 'on' : ''}">${scene(id, dark())}<span>${name}</span></button>`).join('')}</div>
@@ -157,14 +155,14 @@ function navScreen() {
   if (n.stage === 'DRIVING') side = `<div id="guide">${guideCard()}</div><div class="card" style="margin-top:auto"><div id="left">${leftCard()}</div><div class="row" style="gap:8px">${tile('בית', 'home', 'home', 'in')}${tile(n.sound ? 'הקראה פועלת' : 'מושתק', n.sound ? 'volume' : 'volume_off', 'sound', 'in')}${tile('סיום', 'close', 'nav-stop', 'in')}</div></div>`;
   else if (n.stage !== 'IDLE') {
     const t = n.target, r = n.route;
-    side = `<div class="card"><div class="row"><span class="accent">${icon(KIND[t.kind] ?? 'flag')}</span><div class="grow"><div class="big">${esc(t.name || 'תדלוק')}</div><div class="muted">${esc(t.detail)}</div></div></div>${n.stage === 'ARRIVED' ? `<div class="accent">הגעת ליעד</div>${btn('סגירה', 'done', 'nav-stop', 'primary wide')}` : n.stage === 'PROBLEM' ? `<div class="muted">אין קליטת GPS, ולכן אין מאיפה לצאת</div>${btn('ביטול', 'close', 'nav-stop', 'in')}` : `<div class="row" style="justify-content:space-between"><b style="font-size:40px;font-weight:600">${timeText(r.time.at(-1))}</b><span style="text-align:end"><div>${kmText(r.at.at(-1))}</div><div class="muted">הגעה ב־${clockAt(r.time.at(-1))}</div></span></div>${btn('התחל', 'navigation', 'nav-go', 'primary wide')}<div class="row" style="gap:8px">${tile('ביטול', 'close', 'nav-stop', 'in')}${tile('שמור כבית', 'home', 'keep', n.home === t ? 'on' : 'in', 'home')}${tile('שמור כעבודה', 'work', 'keep', n.work === t ? 'on' : 'in', 'work')}</div>`}</div>`;
+    side = `<div class="card"><div class="row"><span class="accent">${icon(KIND[t.kind] ?? 'flag')}</span><div class="grow"><div class="big">${esc(t.name || 'תדלוק')}</div><div class="muted">${esc(t.detail)}</div></div></div>${n.stage === 'ARRIVED' ? `<div class="accent">הגעת ליעד</div>${btn('סגירה', 'done', 'nav-stop', 'primary wide')}` : `<div class="row" style="justify-content:space-between"><b style="font-size:40px;font-weight:600">${timeText(r.time.at(-1))}</b><span style="text-align:end"><div>${kmText(r.at.at(-1))}</div><div class="muted">הגעה ב־${clockAt(r.time.at(-1))}</div></span></div>${btn('התחל', 'navigation', 'nav-go', 'primary wide')}<div class="row" style="gap:8px">${tile('ביטול', 'close', 'nav-stop', 'in')}${tile('שמור כבית', 'home', 'keep', n.home === t ? 'on' : 'in', 'home')}${tile('שמור כעבודה', 'work', 'keep', n.work === t ? 'on' : 'in', 'work')}</div>`}</div>`;
   } else {
     const found = ui.quick ? drive.nearest(ui.quick) : ui.where.trim() ? drive.search(ui.where) : null;
     side = `${driving() ? '<div class="card muted">בנסיעה אפשר לבחור מהרשימה</div>' : `<div class="field" style="border-radius:20px;padding-left:0"><span class="accent">${icon('search')}</span><input id="where" class="big" placeholder="לאן?" aria-label="לאן?" autocomplete="off" value="${esc(ui.where)}">${ui.where ? only('מחיקה', 'close', 'where-clear') : ''}</div>`}
 <div class="row" style="gap:8px">${[['FUEL', 'תדלוק', 'fuel'], ['PARKING', 'חניה', 'parking'], ['SYNAGOGUE', 'בתי כנסת', 'synagogue']].map(([k, name, i]) => tile(name, i, 'quick', ui.quick === k ? 'on' : '', k)).join('')}</div>
 ${found ? (found.length ? rows(found) : '<div class="card muted">לא נמצא. בהדגמה יש יעדים בירושלים בלבד, למשל: יפו, רחביה, הכותל.</div>') : `${n.home || n.work ? `<div class="row" style="gap:8px">${n.home ? btn('הביתה', 'home', 'plan', 'grow', drive.places.indexOf(n.home)) : ''}${n.work ? btn('לעבודה', 'work', 'plan', 'grow', drive.places.indexOf(n.work)) : ''}</div>` : ''}${rows(n.recent.length ? n.recent : drive.places.filter(p => !['FUEL', 'PARKING', 'SYNAGOGUE'].includes(p.kind)).slice(0, 6))}<div class="row" style="gap:8px">${tile('חזרה', 'back', 'home')}${tile('מפות', 'download', 'open', '', 'maps')}${tile('אפליקציה אחרת', 'apps', 'elsewhere', '', 'ניווט אחרת')}</div>`}`;
   }
-  return `<div class="grow" style="position:relative;border-radius:20px;overflow:hidden;background:var(--panel)"><div class="map" data-map="full"></div><div class="side">${side}</div><div style="position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:12px">${compass()}${drive.following ? '' : only('חזרה למיקום שלי', 'position', 'center', '', 'solid')}</div>${drive.gps ? '' : `<span class="tag muted" style="position:absolute;bottom:12px;left:12px">${icon('position')}אין קליטת GPS</span>`}</div>`;
+  return `<div class="grow" style="position:relative;border-radius:20px;overflow:hidden;background:var(--panel)"><div class="map" data-map="full"></div><div class="side">${side}</div><div style="position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:12px">${compass()}${drive.following ? '' : only('חזרה למיקום שלי', 'position', 'center', '', 'solid')}</div>${drive.live ? '' : `<span class="tag muted" style="position:absolute;bottom:12px;left:12px">${icon('position')}אין קליטת GPS</span>`}</div>`;
 }
 
 function mapsScreen() {
@@ -242,7 +240,6 @@ function paint() {
   drive.slot = null;
   if (slot) drive.into(slot, slot.dataset.map === 'full');
   if (focus) { const e = document.getElementById(focus); if (e && unit.contains(e)) { e.focus(); try { e.setSelectionRange(caret, caret); } catch { /* A slider has no caret. */ } } }
-  drive.mark(l.marker ?? 'arrow');
   drive.look(dark(), vars['--accent']);
   paintOutside();
   tick();
@@ -269,11 +266,11 @@ function tick() {
     $('span', c).textContent = DATE.format(t).replace('יום ', '');
   }
   for (const g of unit.querySelectorAll('.gauge')) {
-    const v = Math.round(drive.speed);
-    $('b', g).textContent = drive.gps ? v : '–';
-    $('span', g).textContent = drive.gps ? 'קמ"ש' : 'אין GPS';
-    $('.arc', g).setAttribute('stroke-dasharray', `${drive.gps ? Math.min(100, v / 1.4) : 0} 200`);
-    $('.arc', g).style.opacity = drive.gps && v ? 1 : 0;
+    const v = Math.round(drive.shown);
+    $('b', g).textContent = drive.live ? v : '–';
+    $('span', g).textContent = drive.live ? 'קמ"ש' : 'אין GPS';
+    $('.arc', g).setAttribute('stroke-dasharray', `${drive.live ? Math.min(100, v / 1.4) : 0} 200`);
+    $('.arc', g).style.opacity = drive.live && v ? 1 : 0;
   }
   const needle = $('#needle');
   if (needle) needle.style.transform = `rotate(${drive.turns ? -drive.bearing : 0}deg)`;
@@ -373,9 +370,9 @@ const DO = {
   'play-video'(i) { const v = VIDEOS[i]; if (v.drive === 'כונן USB' && !usb) return toast('הקובץ נמצא בכונן USB. חבר אותו ונסה שוב.'); toast(`ברכב הנגן ממשיך מ־${minutes(v.at)}: ${v.name}`); },
   'media-song'(i) { const s = SONGS[i]; if (s.drive === 'כונן USB' && !usb) return toast('הקובץ נמצא בכונן USB. חבר אותו ונסה שוב.'); start(s, songs().filter(x => x.folder === s.folder)); page = 'music'; },
   cruise() { if (drive.nav.stage === 'READY') drive.go(); else drive.cruise(!drive.moving); }, fast() { drive.fast = !drive.fast; }, ring() { if (!call) { call = { number: '0550000102', in: true }; call.timer = setTimeout(() => { if (call && !call.since) { hang(); paint(); } }, 20000); } },
-  usb() { usb = !usb; if (!usb && now()?.drive === 'כונן USB') { player.playing = false; toast('הכונן לא מחובר'); } }, gps() { drive.gps = !drive.gps; },
+  usb() { usb = !usb; if (!usb && now()?.drive === 'כונן USB') { player.playing = false; toast('הכונן לא מחובר'); } }, gps() { drive.signal(!drive.gps); },
   full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
-  again() { settings = DEFAULTS(); data = DATA(); history = []; sheet = null; page = 'home'; call = null; usb = false; radio.on = false; radio.mhz = 91.1; player.list = []; player.i = -1; player.playing = false; ui.contact = ui.station = null; drive.turns = drive.gps = true; drive.fast = false; drive.stop(); drive.nav.home = drive.nav.work = null; drive.nav.recent = []; roads.state = 'idle'; roads.picture = '21.12.2026'; roads.nav = '22.12.2026'; save(); },
+  again() { settings = DEFAULTS(); data = DATA(); history = []; sheet = null; page = 'home'; call = null; usb = false; radio.on = false; radio.mhz = 91.1; player.list = []; player.i = -1; player.playing = false; ui.contact = ui.station = null; drive.turns = true; drive.signal(true); drive.fast = false; drive.stop(); drive.nav.home = drive.nav.work = null; drive.nav.recent = []; roads.state = 'idle'; roads.picture = '21.12.2026'; roads.nav = '22.12.2026'; save(); },
 };
 
 document.addEventListener('click', event => {
@@ -461,8 +458,8 @@ drive.start(dark(), colours(dark(), settings.look.accent, 1)['--accent']).then(s
 /** What the address asked for. */
 async function show() {
   document.body.classList.toggle('bare', bare);
-  const look = Object.fromEntries(['mode', 'background', 'marker'].filter(k => asked.has(k)).map(k => [k, asked.get(k)]));
-  if (MARKERS[look.marker] || !look.marker) Object.assign(settings.look, look);
+  const look = Object.fromEntries(['mode', 'background'].filter(k => asked.has(k)).map(k => [k, asked.get(k)]));
+  Object.assign(settings.look, look);
   if (asked.has('accent')) settings.look.accent = '#' + asked.get('accent').replace(/[^0-9a-f]/gi, '').padEnd(6, '0').slice(0, 6);
   const want = asked.get('show');
   if (bare) { usb = true; start(SONGS[3], SONGS.slice(3, 6)); player.at = 96; }

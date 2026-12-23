@@ -7,9 +7,8 @@ export const kmText = m => m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} �
 export const timeText = s => { const m = Math.max(1, Math.round(s / 60)); return m === 1 ? 'דקה' : m < 60 ? `${m} דק'` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} שע'`; };
 const spoken = m => m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} מטר` : m < 1250 ? 'קילומטר' : m < 1750 ? 'קילומטר וחצי' : m < 2500 ? 'שני קילומטרים' : `${Math.round(m / 1000)} קילומטרים`;
 
-export const markerPicture = marker => marker === 'arrow'
-  ? '<svg viewBox="0 0 84 84" width="84" height="84"><path d="M42 17l17 44-17-8-17 8z" fill="var(--accent)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>'
-  : `<img src="${here(`car-${marker}.svg`)}" alt="" height="88">`;
+/** The launcher calls the position lost when nothing newer came for this long. */
+const STALE_MS = 3000;
 
 export class Drive {
   constructor(changed) {
@@ -20,7 +19,10 @@ export class Drive {
     this.bearing = 45;
     this.speed = 0;
     this.moving = false;
-    this.gps = true;
+    this.gps = true;   // Whether satellites are heard.
+    this.live = true;  // Whether the launcher still trusts the last position.
+    this.shown = 0;    // The speed it last heard.
+    this.truth = START; // Where the car really is.
     this.turns = true;
     this.fast = false;
     this.following = true;
@@ -28,18 +30,10 @@ export class Drive {
     this.element.id = 'map';
     this.car = document.createElement('div');
     this.car.id = 'car';
-    this.car.innerHTML = '<i></i><span></span>';
-    this.mark('arrow');
+    this.car.innerHTML = '<i></i><span><svg viewBox="0 0 84 84" width="84" height="84"><path d="M42 17l17 44-17-8-17 8z" fill="var(--accent)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg></span>';
     fetch(here('routes.json')).then(r => r.json()).then(list => { this.places = list; this.changed(); });
     this.then = performance.now();
     setInterval(() => this.tick(), 50);
-  }
-
-  /** An arrow, or a car seen from above. */
-  mark(marker) {
-    if (marker === this.marker) return;
-    this.marker = marker;
-    this.car.lastChild.innerHTML = markerPicture(marker);
   }
 
   async start(dark, accent) {
@@ -105,7 +99,8 @@ export class Drive {
 
   camera() {
     const preview = this.nav.stage === 'READY' && this.free;
-    this.car.hidden = !this.map || !this.following || preview || !this.gps;
+    this.car.hidden = !this.map || !this.following || preview;
+    this.car.classList.toggle('lost', !this.live);
     if (!this.map || !this.following || preview || !this.slot) return;
     const height = this.slot.clientHeight;
     this.car.style.top = (this.turns ? 66 : 50) + '%';
@@ -122,12 +117,11 @@ export class Drive {
   }
 
   plan(place) {
-    if (!this.gps) return this.set({ stage: 'PROBLEM', target: place, route: null });
     // Every route in the demo begins at the same place, so the car is put back there.
     this.moving = false;
     this.speed = 0;
     this.path = null;
-    this.at = START;
+    this.at = this.truth = START;
     this.following = true;
     this.set({ stage: 'READY', target: place, route: place, progress: null });
     this.whole();
@@ -138,6 +132,9 @@ export class Drive {
     this.set({ stage: 'DRIVING', recent: [n.target, ...n.recent.filter(p => p !== n.target)].slice(0, 12) });
     this.follow(n.route);
     this.said = '';
+    this.place(0);
+    this.guide();
+    this.changed();
   }
 
   follow(route) { this.path = route; this.walked = 0; this.moving = true; this.following = true; }
@@ -151,6 +148,9 @@ export class Drive {
     this.changed();
   }
 
+  /** Reception comes and goes. The car keeps driving; only what the launcher knows stands still. */
+  signal(on) { this.gps = on; this.heard = performance.now(); }
+
   set(change) { Object.assign(this.nav, change); this.line(); this.changed(); }
 
   tick() {
@@ -160,23 +160,33 @@ export class Drive {
     this.speed += Math.max(-30 * passed, Math.min(14 * passed, wanted - this.speed));
     if (this.speed < 0.3 && !wanted) this.speed = 0;
     if (!this.following && this.nav.stage === 'DRIVING' && now - this.away > 9000) { this.following = true; this.changed(); }
-    if (!this.path || !this.speed) return;
-    this.walked += this.speed / 3.6 * passed * (this.still ? 0 : this.fast ? 6 : 1.5);
-    const { at, points } = this.path;
-    if (this.walked >= at.at(-1)) {
-      this.at = points.at(-1);
-      this.moving = false;
-      this.speed = 0;
-      this.path = null;
-      if (this.nav.stage === 'DRIVING') { this.say('הגעת ליעד'); this.set({ stage: 'ARRIVED', route: null, progress: null }); } else this.changed();
-      return this.camera();
+    if (this.path && this.speed) {
+      this.walked = Math.min(this.path.at.at(-1), this.walked + this.speed / 3.6 * passed * (this.still ? 0 : this.fast ? 6 : 1.5));
+      [this.truth, this.way] = this.place(this.walked);
+      if (this.walked === this.path.at.at(-1) && this.moving) { this.moving = false; this.speed = 0; this.moved = true; this.changed(); }
     }
-    const [spot, way] = this.place(this.walked);
-    this.at = spot;
-    // The map turns softly, the way the launcher's does between two fixes.
-    const turn = ((way - this.bearing + 540) % 360) - 180;
-    this.bearing = (this.bearing + turn * Math.min(1, passed * 4) + 360) % 360;
-    if (this.nav.stage === 'DRIVING') this.guide();
+    if (!this.gps) {
+      if (this.live && now - this.heard > STALE_MS) { this.live = false; this.camera(); this.changed(); }
+      return;
+    }
+    const back = !this.live || this.at !== this.truth && !this.speed;
+    this.shown = this.speed;
+    if (!this.live) { this.live = true; this.changed(); }
+    if (this.speed || back || this.moved) this.see(back ? 1 : Math.min(1, passed * 4));
+  }
+
+  /** A new position was heard. [softly] is how much of the turn is made now, as the launcher does between two fixes. */
+  see(softly) {
+    this.moved = false;
+    this.at = this.truth;
+    if (this.path) {
+      const turn = ((this.way - this.bearing + 540) % 360) - 180;
+      this.bearing = (this.bearing + turn * softly + 360) % 360;
+      if (this.walked === this.path.at.at(-1)) {
+        this.path = null;
+        if (this.nav.stage === 'DRIVING') { this.say('הגעת ליעד'); this.set({ stage: 'ARRIVED', route: null, progress: null }); } else this.changed();
+      } else if (this.nav.stage === 'DRIVING') this.guide();
+    }
     if (this.slot?.isConnected) this.camera();
   }
 
@@ -189,8 +199,7 @@ export class Drive {
 
   place(walked) {
     const { at, points } = this.path;
-    let i = at.findIndex(m => m > walked) - 1;
-    if (i < 0) i = 0;
+    const next = at.findIndex(m => m > walked), i = next < 0 ? at.length - 2 : Math.max(0, next - 1);
     const [a, b] = [points[i], points[i + 1]], part = (walked - at[i]) / Math.max(1, at[i + 1] - at[i]);
     const way = Math.atan2((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI;
     this.time = this.path.time[i] + (this.path.time[i + 1] - this.path.time[i]) * part;

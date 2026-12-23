@@ -4,15 +4,12 @@ const $ = q => document.querySelector(q);
 const draw = from => { for (const e of from.querySelectorAll('svg[data-icon]')) { e.innerHTML = ICONS[e.dataset.icon]; e.setAttribute('aria-hidden', 'true'); } };
 draw(document);
 
-// ---- Simulator: the part after # opens a screen, and the chosen car goes along.
-const CARS = ['arrow', 'civic', 'jazz'];
-let car = 'civic';
-try { car = CARS.find(c => c === localStorage.getItem('car')) ?? car; } catch { /* A private window remembers nothing. */ }
+// ---- Simulator: the part after # opens a screen.
 const frame = $('#demo');
 if (frame) {
   const open = () => {
     const show = location.hash.slice(1);
-    const address = `demo/index.html?marker=${car}${/^[a-z]+$/.test(show) ? '&show=' + show : ''}`;
+    const address = `demo/index.html${/^[a-z]+$/.test(show) ? '?show=' + show : ''}`;
     frame.contentWindow.location.replace(new URL(address, location.href));
     $('#full').href = address;
   };
@@ -25,30 +22,11 @@ if (frame) {
   });
 }
 
-// ---- The road through the page, and the car that drives it with the scrolling.
+// ---- The road through the page, and the arrow that drives it with the scrolling.
 const road = $('#road');
 if (road) {
   const [base, done] = road.querySelectorAll('#route path'), driver = $('#driver');
-  const buttons = [...document.querySelectorAll('[data-car]')];
   let length = 0, table = [], drawn = null, heading = 180, frameAsked = false;
-
-  const choose = which => {
-    car = which;
-    try { localStorage.setItem('car', car); } catch { /* Same. */ }
-    for (const b of buttons) { b.setAttribute('aria-checked', b.dataset.car === car); b.tabIndex = b.dataset.car === car ? 0 : -1; }
-    driver.lastElementChild.replaceChildren($(`[data-car=${car}] .spot`).firstElementChild.cloneNode(true));
-  };
-  for (const b of buttons) {
-    b.addEventListener('click', () => choose(b.dataset.car));
-    b.addEventListener('keydown', event => {
-      const step = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[event.key];
-      if (!step) return;
-      event.preventDefault();
-      const next = buttons[(buttons.indexOf(b) + step + buttons.length) % buttons.length];
-      choose(next.dataset.car);
-      next.focus();
-    });
-  }
 
   /** Down through the gap of every section, turning between them as streets do. */
   function lay() {
@@ -116,7 +94,6 @@ if (road) {
   }
   const ask = () => { if (!frameAsked) { frameAsked = true; requestAnimationFrame(drive); } };
 
-  choose(car);
   addEventListener('scroll', ask, { passive: true });
   new ResizeObserver(lay).observe(road);
   lay();
