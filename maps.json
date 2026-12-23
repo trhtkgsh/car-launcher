@@ -1,0 +1,18 @@
+{
+ "files": [
+  {
+   "name": "israel.pmtiles",
+   "date": "2026-12-21",
+   "url": "https://github.com/trhtkgsh/car-launcher/releases/download/maps/israel-2026-12-21.pmtiles",
+   "size": 193346695,
+   "sha256": "a897452e9878e09a671ef61ec36748e0289ac422f546a148e28935d6a28732aa"
+  },
+  {
+   "name": "israel.nav",
+   "date": "2026-12-22",
+   "url": "https://github.com/trhtkgsh/car-launcher/releases/download/maps/israel-2026-12-22.nav",
+   "size": 43282360,
+   "sha256": "2674262a21e605ecebdfc28728cf7a33ef0e60ff1c4b9cb89c6c80b9fbb2c61f"
+  }
+ ]
+}

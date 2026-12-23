@@ -1,0 +1,48 @@
+name: Maps
+on:
+  schedule:
+    - cron: "20 2 5 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: maps
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install osmium==4.4.0 numpy==2.5.5 scipy==1.18.1
+      - name: Cut the picture map
+        run: mkdir out && python tools/extract_map.py out/israel.pmtiles
+      - name: Build the navigation file
+        run: |
+          curl -fsSL --retry 3 -o israel.osm.pbf https://download.geofabrik.de/asia/israel-and-palestine-latest.osm.pbf
+          python tools/build_navigation.py israel.osm.pbf out/israel.nav
+      - name: Check, date and list the files
+        run: python tools/issue.py out "https://github.com/$GITHUB_REPOSITORY" maps.json
+      - name: Publish
+        run: |
+          # The files first and the list last, so the list never names a file that is not there.
+          gh release upload maps out/*.pmtiles out/*.nav --clobber
+          gh release upload maps out/maps.json --clobber
+          # The previous files stay for one month, for a car that is still downloading them.
+          gh release view maps --json assets --jq '.assets[].name' > assets.txt
+          python - <<'EOF' > old.txt
+          import json
+          names = open("assets.txt").read().split()
+          keep = {f["url"].rsplit("/", 1)[1] for list_ in ("maps.json", "out/maps.json") for f in json.load(open(list_))["files"]} | {"maps.json"}
+          print("\n".join(n for n in names if n not in keep))
+          EOF
+          grep . old.txt | while read -r name; do gh release delete-asset maps "$name" --yes; done || true
+          # The site shows the list too.
+          cp out/maps.json maps.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add maps.json
+          git diff --cached --quiet || { git commit -m "Maps of $(date +%F)" && git push; }

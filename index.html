@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסך הרכב – מסך בית לאנדרואיד ברכב</title>
+<meta name="description" content="מסך בית למולטימדיה ברכב: מפה וניווט בעברית בלי אינטרנט, מוזיקה, רדיו, טלפון ומדיה. הדגמה מלאה בדפדפן.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="./"><img src="icon.svg" width="40" height="40" alt="">מסך הרכב</a><nav><a href="#features">מה יש בו</a><a href="#maps">מפות</a><a href="#about">מצב הפיתוח</a></nav></header>
+<main>
+<section class="wrap hero">
+<h1>מסך בית אחד לכל מה שצריך בנסיעה</h1>
+<p>ניווט בעברית בלי אינטרנט, מוזיקה, רדיו, טלפון ומדיה. כל פנל אפשר להזיז, להגדיל או להסתיר.</p>
+</section>
+<section class="demo" id="demo" aria-label="הדגמה">
+<iframe src="demo/index.html" title="הדגמה של מסך הרכב" allow="fullscreen"></iframe>
+<p class="wrap line"><span>ההדגמה פועלת כולה בדפדפן. הכפתורים שמתחת למסך מדמים את הרכב: נסיעה, שיחה נכנסת, כונן USB.</span><a class="button" href="demo/index.html"><svg viewBox="0 0 24 24" data-icon="size"></svg>פתיחה בחלון מלא</a></p>
+</section>
+<section class="wrap" id="try"><h2>כדאי לנסות</h2>
+<ol class="steps">
+<li>לחץ <b>פתח ניווט</b>, הקלד "רחביה" ולחץ <b>התחל</b>. המפה מסתובבת עם הרכב, והמצפן מחזיר את הצפון למעלה.</li>
+<li>לחץ <b>עיצוב</b>, גרור פנל למקום אחר, ואז ב<b>מראה</b> בחר מעטפת, צבע ורקע.</li>
+<li>לחץ <b>שיחה נכנסת</b> בזמן שמוזיקה מנגנת או שהניווט פעיל.</li>
+<li>חבר את <b>כונן ה־USB</b> וראה מה נוסף במוזיקה ובספריית המדיה.</li>
+</ol></section>
+<section class="wrap" id="features"><h2>מה יש בו</h2><div class="cards">
+<article><svg viewBox="0 0 24 24" data-icon="navigation"></svg><h3>ניווט בלי אינטרנט</h3><p>המסלול מחושב במכשיר עצמו, על מפה של כל הארץ. חיפוש לפי רחוב ומספר, תחנות דלק, חניה ובתי כנסת, וחישוב מחדש כשסוטים מהדרך.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="map"></svg><h3>מפה חיה תמיד</h3><p>המפה מוצגת במסך הבית גם בלי יעד. היא מסתובבת עם הרכב, או נשארת כשהצפון למעלה.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="panels"></svg><h3>פנלים מודולריים</h3><p>שעון, מהירות, מפה, מוזיקה, רדיו, מדיה, טלפון וקיצורי דרך. מזיזים, משנים גודל ומסתירים בגרירה.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="palette"></svg><h3>כהה, בהיר או אוטומטי</h3><p>מעטפת לפי בחירה או לפי שעת השקיעה, צבע חופשי, רקעים מוכנים או תמונה משלך.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="song"></svg><h3>מוזיקה</h3><p>נגן לפי תיקיות, אלבומים ואמנים, מהזיכרון ומכונן USB. ממשיך מהמקום שבו הפסיק.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="radio"></svg><h3>רדיו</h3><p>שמירת תחנות עם שם לכל תחנה, חיפוש קדימה ואחורה, ומעבר לרדיו המקורי של המכשיר.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="phone"></svg><h3>טלפון</h3><p>מועדפים, אנשי קשר, שיחות אחרונות וחייגן שמחפש גם לפי אותיות.</p></article>
+<article><svg viewBox="0 0 24 24" data-icon="video"></svg><h3>ספריית מדיה</h3><p>היכן כל קובץ נמצא, מה חדש, מה באמצע ומה כבר נצפה, גם כשהכונן לא מחובר.</p></article>
+</div></section>
+<section class="wrap" id="maps"><h2>מפות</h2>
+<p>המפות נבנות מחדש פעם בחודש מנתוני OpenStreetMap. ברכב מעדכנים במסך "מפות": דרך הרשת, או מכונן USB שעליו שני הקבצים האלה.</p>
+<div class="files" id="files"><p>טוען את רשימת הקבצים…</p></div>
+<p class="note">מפה פתוחה אינה מדויקת בכל מקום. התמרורים והדרך עצמה קובעים, לא המסך.</p></section>
+<section class="wrap" id="about"><h2>מצב הפיתוח</h2>
+<p>גרסה 0.2 נמצאת בבדיקות ברכב, על מערכת אנדרואיד 10 ברזולוציה של 1280 על 720. האפליקציה עצמה עדיין לא מוצעת כאן להורדה.</p>
+<p>ההדגמה משתמשת במפה ובמסלולים אמיתיים של ירושלים, שחושבו במנוע הניווט של האפליקציה. הרדיו, הטלפון והמוזיקה בה הם דמה, בלי צליל.</p></section>
+</main>
+<footer class="wrap">נתוני המפה: <a href="https://www.openstreetmap.org/copyright" dir="ltr">© OpenStreetMap contributors</a>, ברישיון ODbL. אריחי המפה מבוססים על <a href="https://protomaps.com" dir="ltr">Protomaps</a>, והתצוגה על <a href="https://maplibre.org" dir="ltr">MapLibre</a>.</footer>
+<script type="module" src="site.js"></script>
+</body>
+</html>
