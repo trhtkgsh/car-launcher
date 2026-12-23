@@ -7,6 +7,10 @@ export const kmText = m => m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} �
 export const timeText = s => { const m = Math.max(1, Math.round(s / 60)); return m === 1 ? 'דקה' : m < 60 ? `${m} דק'` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} שע'`; };
 const spoken = m => m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} מטר` : m < 1250 ? 'קילומטר' : m < 1750 ? 'קילומטר וחצי' : m < 2500 ? 'שני קילומטרים' : `${Math.round(m / 1000)} קילומטרים`;
 
+export const markerPicture = marker => marker === 'arrow'
+  ? '<svg viewBox="0 0 84 84" width="84" height="84"><path d="M42 17l17 44-17-8-17 8z" fill="var(--accent)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>'
+  : `<img src="${here(`car-${marker}.svg`)}" alt="" height="88">`;
+
 export class Drive {
   constructor(changed) {
     this.changed = changed;
@@ -24,10 +28,18 @@ export class Drive {
     this.element.id = 'map';
     this.car = document.createElement('div');
     this.car.id = 'car';
-    this.car.innerHTML = '<svg viewBox="0 0 84 84" width="84" height="84"><circle cx="42" cy="42" r="42" fill="var(--accent)" opacity=".25"/><path d="M42 17l17 44-17-8-17 8z" fill="var(--accent)" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>';
+    this.car.innerHTML = '<i></i><span></span>';
+    this.mark('arrow');
     fetch(here('routes.json')).then(r => r.json()).then(list => { this.places = list; this.changed(); });
     this.then = performance.now();
     setInterval(() => this.tick(), 50);
+  }
+
+  /** An arrow, or a car seen from above. */
+  mark(marker) {
+    if (marker === this.marker) return;
+    this.marker = marker;
+    this.car.lastChild.innerHTML = markerPicture(marker);
   }
 
   async start(dark, accent) {
@@ -96,9 +108,9 @@ export class Drive {
     this.car.hidden = !this.map || !this.following || preview || !this.gps;
     if (!this.map || !this.following || preview || !this.slot) return;
     const height = this.slot.clientHeight;
-    this.car.style.top = (this.turns ? 70 : 50) + '%';
-    this.car.firstChild.style.transform = `rotate(${this.turns ? 0 : this.bearing}deg)`;
-    this.map.jumpTo({ center: this.at, bearing: this.turns ? this.bearing : 0, zoom: this.nav.stage === 'DRIVING' ? 16.4 : 15, padding: { top: this.turns ? height * 0.4 : 0, bottom: 0, left: 0, right: 0 } });
+    this.car.style.top = (this.turns ? 66 : 50) + '%';
+    this.car.lastChild.style.transform = `rotate(${this.turns ? 0 : this.bearing}deg)`;
+    this.map.jumpTo({ center: this.at, bearing: this.turns ? this.bearing : 0, zoom: this.nav.stage === 'DRIVING' ? 16.4 : 15, padding: { top: this.turns ? height * 0.32 : 0, bottom: 0, left: 0, right: 0 } });
   }
 
   nearest(kind) { return this.places.filter(p => p.kind === kind).sort((a, b) => a.metres - b.metres).slice(0, 8); }
@@ -149,7 +161,7 @@ export class Drive {
     if (this.speed < 0.3 && !wanted) this.speed = 0;
     if (!this.following && this.nav.stage === 'DRIVING' && now - this.away > 9000) { this.following = true; this.changed(); }
     if (!this.path || !this.speed) return;
-    this.walked += this.speed / 3.6 * passed * (this.fast ? 6 : 1.5);
+    this.walked += this.speed / 3.6 * passed * (this.still ? 0 : this.fast ? 6 : 1.5);
     const { at, points } = this.path;
     if (this.walked >= at.at(-1)) {
       this.at = points.at(-1);

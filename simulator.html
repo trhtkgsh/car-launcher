@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סימולטור – מסך הרכב</title>
+<meta name="description" content="סימולטור מלא של מסך הרכב, בדפדפן: ניווט, עיצוב, מוזיקה, רדיו, טלפון ומדיה.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="./"><img src="icon.svg" width="40" height="40" alt="">מסך הרכב</a><nav><a href="./">חזרה לאתר</a><a class="button" id="full" href="demo/index.html"><svg viewBox="0 0 24 24" data-icon="size"></svg>חלון מלא</a></nav></header>
+<main>
+<h1 class="unseen">סימולטור</h1>
+<div class="demo"><iframe id="demo" title="סימולטור של מסך הרכב" allow="fullscreen"></iframe></div>
+<section class="wrap tips"><h2>כדאי לנסות</h2>
+<ul class="cards">
+<li><a href="#nav"><svg viewBox="0 0 24 24" data-icon="navigation"></svg><b>נסיעה עם הנחיה</b><span>המפה מסתובבת עם הרכב. המצפן מחזיר את הצפון למעלה.</span></a></li>
+<li><a href="#look"><svg viewBox="0 0 24 24" data-icon="palette"></svg><b>עיצוב</b><span>מעטפת, צבע, רקע, והסימון במפה: חץ, סיוויק או ג'אז.</span></a></li>
+<li><a href="#music"><svg viewBox="0 0 24 24" data-icon="song"></svg><b>מוזיקה</b><span>חבר את כונן ה־USB בכפתור שמתחת למסך, וראה מה נוסף.</span></a></li>
+<li><a href="#phone"><svg viewBox="0 0 24 24" data-icon="phone"></svg><b>טלפון</b><span>לחץ "שיחה נכנסת" בזמן שמשהו אחר פתוח.</span></a></li>
+</ul>
+<p class="note">הסימולטור משתמש במפה ובמסלולים אמיתיים של ירושלים, שחושבו במנוע הניווט של האפליקציה. הרדיו, הטלפון והמוזיקה הם דמה, בלי צליל. שום דבר לא נשלח מהדפדפן.</p></section>
+</main>
+<footer class="wrap"><p>נתוני המפה: <a href="https://www.openstreetmap.org/copyright" dir="ltr">© OpenStreetMap contributors</a>, ברישיון ODbL.</p></footer>
+<script type="module" src="site.js"></script>
+</body>
+</html>

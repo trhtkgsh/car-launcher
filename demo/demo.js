@@ -1,7 +1,7 @@
 // An interactive copy of the launcher's screens. Nothing here reaches a real car, phone or radio.
 import { ICONS } from './icons.js';
 import { COLUMNS, ROWS, SMALLEST, move, resize, add, colours, sunIsUp } from './rules.js';
-import { Drive, kmText, timeText } from './drive.js';
+import { Drive, kmText, timeText, markerPicture } from './drive.js';
 
 const $ = (q, from = document) => from.querySelector(q);
 const unit = $('#unit'), stage = $('#stage'), outside = $('#outside');
@@ -15,6 +15,7 @@ const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const PANELS = { map: ['מפה', 'map'], clock: ['שעון', 'clock'], music: ['מוזיקה', 'song'], media: ['המשך צפייה', 'video'], radio: ['רדיו', 'radio'], phone: ['טלפון', 'phone'], speed: ['מהירות', 'gauge'], shortcuts: ['קיצורי דרך', 'apps'] };
 const PLACES = { nav: ['ניווט', 'navigation'], phone: ['טלפון', 'phone'], music: ['מוזיקה', 'song'], radio: ['רדיו', 'radio'], media: ['ספריית מדיה', 'video'], settings: ['הגדרות', 'settings'], edit: ['עיצוב', 'edit'], apps: ['הכול', 'apps'] };
 const COLOURS = { '#f0a83a': 'ענבר', '#4cc9b0': 'טורקיז', '#6f9dff': 'כחול', '#b48cff': 'סגול', '#ff7f6b': 'אלמוג', '#7ccf6a': 'ירוק', '#ff8fb8': 'ורוד', '#d9d4c8': 'חול' };
+const MARKERS = { arrow: 'חץ', civic: 'סיוויק', jazz: "ג'אז" };
 const SCENES = {
   hills: ['הרים', ['#a9cdea', '#f4dfc5', '#8fa9bd', '#6d8a86'], ['#16233c', '#3b4a66', '#1a2740', '#0e1626']],
   dusk: ['ערב', ['#f3c9a5', '#f7e9d2', '#cf9d8c', '#a87a78'], ['#2a1633', '#9a4a43', '#331c36', '#190f1f']],
@@ -23,7 +24,7 @@ const SCENES = {
 const place = (id, column, row, width, height) => ({ id, column, row, width, height });
 const DEFAULTS = () => ({
   layout: [place('map', 0, 0, 5, 5), place('clock', 5, 0, 4, 3), place('music', 9, 0, 3, 3), place('media', 5, 3, 3, 2), place('radio', 8, 3, 2, 2), place('speed', 10, 3, 2, 2), place('shortcuts', 0, 5, 12, 1)],
-  look: { mode: 'dark', accent: '#f0a83a', background: 'plain', opacity: 90 }, shortcuts: ['nav', 'phone', 'music', 'settings', 'edit', 'apps'], turns: true,
+  look: { mode: 'dark', accent: '#f0a83a', background: 'plain', opacity: 90, marker: 'arrow' }, shortcuts: ['nav', 'phone', 'music', 'settings', 'edit', 'apps'], turns: true,
 });
 const song = (title, artist, album, folder, length, drive = 'זיכרון המכשיר') => ({ title, artist, album, folder, length, drive });
 const SONGS = [
@@ -45,7 +46,9 @@ const DATA = () => ({
   stations: [{ mhz: 91.1, name: 'תחנת דוגמה' }, { mhz: 95.0, name: 'קול הדרך' }, { mhz: 104.5, name: 'צליל נקי' }],
 });
 
-let settings = load() ?? DEFAULTS();
+// ?show=nav&car=civic opens a screen directly; &bare=1 is only the unit's own screen, as for the site's pictures.
+const asked = new URLSearchParams(location.search), bare = asked.has('bare');
+let settings = (bare ? null : load()) ?? DEFAULTS();
 let data = DATA();
 let page = 'home', history = [], sheet = null, call = null, usb = false, scanning = false;
 const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', music: 'folders', inside: null, map: null };
@@ -57,7 +60,7 @@ drive.turns = settings.turns;
 drive.progressed = () => { for (const [q, html] of [['#guide', guideCard], ['#left', leftCard], ['#nextturn', nextTurn]]) { const e = $(q); if (e) put(e, html()); } };
 
 function load() { try { return JSON.parse(localStorage.getItem('car-demo')); } catch { return null; } }
-function save() { try { localStorage.setItem('car-demo', JSON.stringify(settings)); } catch { /* A private window keeps nothing. */ } }
+function save() { if (bare) return; try { localStorage.setItem('car-demo', JSON.stringify(settings)); } catch { /* A private window keeps nothing. */ } }
 const put = (e, html) => { if (e.shown !== html) { e.innerHTML = html; e.shown = html; } };
 const dark = () => settings.look.mode === 'auto' ? !sunIsUp(Date.now(), 31.8, 35.2) : settings.look.mode === 'dark';
 const driving = () => drive.speed >= 8;
@@ -134,6 +137,7 @@ function panel(p, height, editing) {
 function lookSheet() {
   const l = settings.look, mark = `<span class="mark">${icon('done', 24)}</span>`;
   return `<h3>מעטפת</h3>${[['dark', 'כהה', 'moon'], ['light', 'בהירה', 'sun'], ['auto', 'אוטומטית לפי השקיעה', 'sunset']].map(([id, name, i]) => `<button class="choice" data-do="look" data-key="mode" data-arg="${id}">${icon(i)}<span class="grow">${name}</span>${l.mode === id ? icon('done') : ''}</button>`).join('')}
+<h3>הסימון במפה</h3><div class="markers">${Object.entries(MARKERS).map(([id, name]) => `<button data-do="look" data-key="marker" data-arg="${id}" class="${(l.marker ?? 'arrow') === id ? 'on' : ''}"><span class="marker"><i></i><span>${markerPicture(id)}</span></span>${name}</button>`).join('')}</div>
 <h3>צבע</h3><div class="swatches">${Object.entries(COLOURS).map(([c, name]) => `<button aria-label="${name}" title="${name}" class="${l.accent === c ? 'on' : ''}" style="background-color:${c}" data-do="look" data-key="accent" data-arg="${c}">${l.accent === c ? mark : ''}</button>`).join('')}</div>
 <label class="row"><span class="grow">צבע חופשי</span><input type="color" id="free" value="${l.accent}" style="width:120px;height:56px"></label>
 <h3>רקע</h3><div class="pics"><button data-do="look" data-key="background" data-arg="plain" class="${l.background === 'plain' ? 'on' : ''}" style="background:var(--bg)"><span>חלק</span></button>${Object.entries(SCENES).map(([id, [name]]) => `<button data-do="look" data-key="background" data-arg="${id}" class="${l.background === id ? 'on' : ''}">${scene(id, dark())}<span>${name}</span></button>`).join('')}</div>
@@ -238,6 +242,7 @@ function paint() {
   drive.slot = null;
   if (slot) drive.into(slot, slot.dataset.map === 'full');
   if (focus) { const e = document.getElementById(focus); if (e && unit.contains(e)) { e.focus(); try { e.setSelectionRange(caret, caret); } catch { /* A slider has no caret. */ } } }
+  drive.mark(l.marker ?? 'arrow');
   drive.look(dark(), vars['--accent']);
   paintOutside();
   tick();
@@ -451,6 +456,27 @@ function fit() { scale = Math.min(stage.clientWidth / 1280, stage.clientHeight /
 new ResizeObserver(fit).observe(stage);
 fit();
 paint();
-drive.start(dark(), colours(dark(), settings.look.accent, 1)['--accent']).then(paint);
+drive.start(dark(), colours(dark(), settings.look.accent, 1)['--accent']).then(show);
+
+/** What the address asked for. */
+async function show() {
+  document.body.classList.toggle('bare', bare);
+  const look = Object.fromEntries(['mode', 'background', 'marker'].filter(k => asked.has(k)).map(k => [k, asked.get(k)]));
+  if (MARKERS[look.marker] || !look.marker) Object.assign(settings.look, look);
+  if (asked.has('accent')) settings.look.accent = '#' + asked.get('accent').replace(/[^0-9a-f]/gi, '').padEnd(6, '0').slice(0, 6);
+  const want = asked.get('show');
+  if (bare) { usb = true; start(SONGS[3], SONGS.slice(3, 6)); player.at = 96; }
+  if (want === 'nav' || want === 'drive') {
+    while (!drive.places.length) await new Promise(r => setTimeout(r, 100));
+    drive.plan(drive.places.find(p => p.name === 'רחביה') ?? drive.places[0]);
+    drive.go();
+    if (bare) { drive.walked = 640; drive.speed = 52; drive.still = true; }
+    page = want === 'nav' ? 'nav' : 'home';
+    if (bare) { await new Promise(r => setTimeout(r, 1500)); drive.camera(); }
+  } else if (want === 'look') { page = 'edit'; sheet = 'look'; } else if (SCREENS[want]) DO.go(want);
+  if (want === 'media') ui.mediaTab = 'places';
+  if (want === 'phone' && bare) { ui.tab = 'dial'; ui.typed = '3'; }
+  paint();
+}
 // For the site's own test page and for the curious.
 window.demo = { drive, get page() { return page; }, get settings() { return settings; } };

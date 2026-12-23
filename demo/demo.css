@@ -63,6 +63,16 @@ svg.i{width:36px;height:36px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .map{position:absolute;inset:0;overflow:hidden}
 #map{position:absolute;inset:0;direction:ltr}
 #car{position:absolute;left:50%;width:84px;height:84px;margin:-42px 0 0 -42px;pointer-events:none}
+#car i,.marker i{position:absolute;inset:0;border-radius:50%;background:var(--accent);opacity:.25}
+#car span,.marker span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#car img,.marker img{max-width:none;flex:none}
+.markers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.markers button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:14px;background:var(--track);border:4px solid transparent}
+.markers button.on{border-color:var(--accent)}
+.marker{position:relative;width:84px;height:84px}
+body.bare{background:none}
+body.bare #outside{display:none}
+body.bare #unit{border-radius:0}
 .over{position:absolute;inset:12px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
 .over>*{pointer-events:auto}
 .tag{display:inline-flex;align-items:center;gap:8px;background:var(--panel);border-radius:12px;padding:8px 14px}
