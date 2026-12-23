@@ -110,7 +110,7 @@ function nextTurn() {
   if (drive.nav.stage !== 'DRIVING' || !p) return `<span class="tag">${icon('position')}<span>${drive.gps ? 'המיקום שלי' : 'אין קליטת GPS'}</span></span>`;
   return `<button class="row card" style="flex-direction:row;padding:8px 14px;width:100%" data-do="go" data-arg="nav">${turnSvg(p.step, 52)}<span class="grow"><span class="big" style="display:block">${kmText(p.left)}</span><span class="muted one" style="display:block">${p.step.road}</span></span></button>`;
 }
-const guideCard = () => { const p = drive.nav.progress; return p ? `<div class="card"><div class="row" style="gap:18px">${turnSvg(p.step, 84)}<span style="font-size:52px;font-weight:600">${kmText(p.left)}</span></div><div style="font-size:28px">${p.step.text}</div></div>${p.then ? `<div class="tag" style="margin-top:8px;border-radius:14px;padding:10px 18px"><span class="muted">ואחר כך</span>${turnSvg(p.then, 34)}</div>` : ''}` : ''; };
+const guideCard = () => { const p = drive.nav.progress; return p ? `<div class="card"><div class="row" style="gap:18px">${turnSvg(p.step, 84)}<span style="font-size:52px;font-weight:600">${kmText(p.left)}</span></div><div style="font-size:28px">${p.step.turn === 'ARRIVE' ? 'אל היעד' : p.step.text}</div></div>${p.then ? `<div class="tag" style="margin-top:8px;border-radius:14px;padding:10px 18px"><span class="muted">ואחר כך</span>${turnSvg(p.then, 34)}</div>` : ''}` : ''; };
 const clockAt = s => new Date(Date.now() + s * 1000).toTimeString().slice(0, 5);
 const leftCard = () => { const p = drive.nav.progress; return p ? `<div class="row" style="justify-content:space-between"><span class="big">${clockAt(p.seconds)}</span><span class="muted">${timeText(p.seconds)}</span><span class="muted">${kmText(p.metres)}</span></div>` : ''; };
 
