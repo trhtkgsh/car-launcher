@@ -2,17 +2,17 @@
  "files": [
   {
    "name": "israel.pmtiles",
-   "date": "2026-12-22",
-   "url": "https://github.com/trhtkgsh/car-launcher/releases/download/maps/israel-2026-12-22.pmtiles",
-   "size": 193374736,
-   "sha256": "9b926a7c38fbd6503fd269c16d8c2c05cf14b4237dcb278b4786f04b669aeb27"
+   "date": "2026-12-23",
+   "url": "https://github.com/trhtkgsh/car-launcher/releases/download/maps/israel-2026-12-23.pmtiles",
+   "size": 193396518,
+   "sha256": "00939760a4c4434229d9bcb3647e3b301d0337fe28aa25b089b0d5ea1ab702e8"
   },
   {
    "name": "israel.nav",
-   "date": "2026-12-22",
-   "url": "https://github.com/trhtkgsh/car-launcher/releases/download/maps/israel-2026-12-22.nav",
-   "size": 43282360,
-   "sha256": "2674262a21e605ecebdfc28728cf7a33ef0e60ff1c4b9cb89c6c80b9fbb2c61f"
+   "date": "2026-12-23",
+   "url": "https://github.com/trhtkgsh/car-launcher/releases/download/maps/israel-2026-12-23.nav",
+   "size": 44284727,
+   "sha256": "17e7e0aef659a6d0b60ad0c7288840f378aac9ab9497e970f34fbece20b32aeb"
   }
  ]
 }
