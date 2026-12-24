@@ -3,7 +3,8 @@
     python build_navigation.py israel-and-palestine-latest.osm.pbf maps/israel.nav [date of the data]
 
 Needs: osmium, numpy, scipy. Data: OpenStreetMap contributors, ODbL.
-The reader is platform/navigation/.../RoadMap.kt; both sides must agree on SECTIONS.
+The reader is platform/navigation/.../RoadMap.kt; both sides must agree on SECTIONS. What came later stands behind the sections and
+in "meta", where older launchers do not look, so they can still read a new file.
 """
 import collections
 import datetime
@@ -28,7 +29,7 @@ KINDS = {  # kind, and the speed when the map names none
     "motorway": (0, 100), "motorway_link": (0, 60), "trunk": (1, 80), "trunk_link": (1, 50), "primary": (2, 65), "primary_link": (2, 45),
     "secondary": (3, 55), "secondary_link": (3, 40), "tertiary": (4, 45), "tertiary_link": (4, 35), "unclassified": (5, 38),
     "residential": (6, 28), "road": (6, 28), "living_street": (7, 14), "service": (8, 15)}
-ROUNDABOUT, LINK, PRIVATE, CAUTION = 1, 2, 4, 8
+ROUNDABOUT, LINK, PRIVATE, CAUTION, TOLL = 1, 2, 4, 8, 16
 CLOSED = {"no", "agricultural", "forestry", "agricultural;forestry", "emergency", "psv", "bus", "military"}
 LIMITED = {"private", "customers", "destination", "delivery", "permit", "residents"}
 SHUT = {"bollard", "block", "jersey_barrier", "log", "debris", "cycle_barrier", "chain", "kerb", "turnstile", "stile", "wall", "fence"}
@@ -93,6 +94,20 @@ def speed_of(tags, usual):
     return max(8, round(limit * (0.95 if limit >= 80 else 0.85 if limit >= 60 else 0.72)))
 
 
+LAW = {"IL:urban": 50, "IL:rural": 80, "IL:zone30": 30, "IL:living_street": 30}
+
+
+def limit_of(tags):
+    """The limit on the sign, or 0 when the map does not say. It is never guessed."""
+    raw = tags.get("maxspeed", "")
+    if raw in LAW:
+        return LAW[raw]
+    if not re.fullmatch(r"\d+(\s*;\s*\d+)*", raw):
+        return 0
+    limit = min(int(n) for n in re.findall(r"\d+", raw))
+    return limit if 10 <= limit <= 130 else 0
+
+
 def distance(lat1, lon1, lat2, lon2):
     x = (lon2 - lon1) * np.cos(np.radians((lat1 + lat2) / 2)) * 111_320
     return np.hypot(x, (lat2 - lat1) * 110_900)
@@ -111,6 +126,7 @@ class Texts:
 
 def read(path):
     roads, bans, points, houses, areas, gates, signals = [], [], [], [], [], {}, set()
+    limits, cameras, watched = {}, {}, []
     regions = {"west": [], "gaza": [], "closed": []}
     for o in osmium.FileProcessor(path).with_locations().with_areas().with_filter(osmium.filter.EmptyTagFilter()):
         tags = o.tags
@@ -123,6 +139,8 @@ def read(path):
                 gates[o.id] = BLOCKED if access in ("no", "private", "military", "emergency") else 30
             elif tags.get("highway") == "traffic_signals":
                 signals.add(o.id)
+            elif tags.get("highway") == "speed_camera":
+                cameras[o.id] = [o.location.lat, o.location.lon, int(tags.get("enforcement") == "traffic_signals"), limit_of(tags), None]
             place(tags, o.location.lat, o.location.lon, points, houses)
         elif o.is_way():
             highway = tags.get("highway")
@@ -137,6 +155,8 @@ def read(path):
                 round_ = tags.get("junction") in ("roundabout", "circular")
                 if round_:
                     flags |= ROUNDABOUT
+                if tags.get("toll") == "yes":
+                    flags |= TOLL
                 way = tags.get("oneway")
                 direction = -1 if way == "-1" else 1 if way in ("yes", "1", "true") or way is None and (round_ or kind == 0) else 0
                 try:
@@ -145,6 +165,10 @@ def read(path):
                     continue
                 if len(shape) > 1:
                     roads.append((o.id, kind, speed_of(tags, usual), flags, direction, name_of(tags), tags.get("ref", "").split(";")[0].strip(), shape))
+                    limits[o.id] = limit_of(tags)
+        elif o.is_relation() and tags.get("type") == "enforcement":
+            if tags.get("enforcement") in ("maxspeed", "traffic_signals"):
+                watched.append((tags["enforcement"], limit_of(tags), {m.role: m.ref for m in o.members if m.type == "n"}))
         elif o.is_relation():
             rule = tags.get("restriction") or tags.get("restriction:motorcar")
             if tags.get("type") == "restriction" and rule and "motorcar" not in tags.get("except", ""):
@@ -167,7 +191,25 @@ def read(path):
                     spots = [(n.lat, n.lon) for n in ring]
                     lat, lon = (sum(v) / len(spots) for v in zip(*spots))
                     place(tags, lat, lon, points, houses)
-    return roads, bans, points, houses, areas, gates, signals, regions
+    return roads, bans, points, houses, areas, gates, signals, regions, limits, headed(cameras, watched, roads)
+
+
+def headed(cameras, watched, roads):
+    """Cameras as [latitude, longitude, 1 at a traffic light, limit, the direction of the cars it watches or -1]."""
+    for sort, limit, members in watched:
+        camera = cameras.get(members.get("device"))
+        if camera:
+            camera[2] = int(sort == "traffic_signals")
+            camera[3] = camera[3] or limit
+    for _, _, _, _, direction, _, _, shape in roads:
+        if direction == 0:
+            continue
+        for i, (ref, lat, lon) in enumerate(shape):
+            if ref in cameras:
+                (_, y1, x1), (_, y2, x2) = shape[max(0, i - 1)], shape[min(len(shape) - 1, i + 1)]
+                way = math.degrees(math.atan2((x2 - x1) * math.cos(math.radians(y1)), y2 - y1))
+                cameras[ref][4] = round(way if direction > 0 else way + 180) % 360
+    return [[round(lat, 6), round(lon, 6), sort, limit, -1 if way is None else way] for lat, lon, sort, limit, way in cameras.values()]
 
 
 def rings_of(area):
@@ -235,7 +277,8 @@ def place(tags, lat, lon, points, houses):
     if kind is None:
         return
     name = name_of(tags) or tags.get("brand:he") or (tags.get("brand") or tags.get("operator") or "" if kind == 10 else "")
-    if name or kind in (10,):
+    # Most car parks have no name. Those kept for a shop's customers are of no use to others.
+    if name or kind == 10 or kind == 11 and tags.get("access") not in ("customers", "permit", "military"):
         own = tags.get("name", "")
         points.append((kind, tags.get("place", ""), name, lat, lon, other_names(tags), bool(ARABIC.search(own)) and not HEBREW.search(own)))
 
@@ -369,8 +412,8 @@ def main():
     source, target = sys.argv[1:3]
     date = sys.argv[3] if len(sys.argv) > 3 else osmium.io.Reader(source).header().get("osmosis_replication_timestamp", "")[:10]
     datetime.date.fromisoformat(date)  # The launcher compares dates, so a file without one is useless.
-    roads, rules, points, houses, areas, gates, signals, regions = read(source)
-    print(f"{len(roads)} roads, {len(rules)} turn rules, {len(points)} places, {len(houses)} houses, {len(areas)} town borders")
+    roads, rules, points, houses, areas, gates, signals, regions, limits, cameras = read(source)
+    print(f"{len(roads)} roads, {len(rules)} turn rules, {len(points)} places, {len(houses)} houses, {len(areas)} town borders, {len(cameras)} cameras")
     roads = caution(roads, regions, points)
     texts = Texts()
     number, lat, lon, wait, edges, ways, shapes, shape_first = graph(roads, gates, signals, texts)
@@ -449,7 +492,10 @@ def main():
     print(f"{len(spots['lat'])} searchable places, {len(spots['number'])} house numbers")
     packed = [t.encode() for t in texts.list]
     text_first = np.concatenate([[0], np.cumsum([len(t) for t in packed])])
-    meta = {"date": date, "west": west, "south": south, "columns": columns, "rows": rows, "cell": CELL,
+    edge_limit = np.array([limits[way] for way in ways], "u1")
+    known = edges[edge_limit > 0, 2].sum() / edges[:, 2].sum()
+    print(f"the speed limit is known on {known:.1%} of the roads, {(edges[:, 5] & TOLL > 0).sum()} road parts cost a toll")
+    meta = {"limits": len(edge_limit), "cameras": cameras, "date": date, "west": west, "south": south, "columns": columns, "rows": rows, "cell": CELL,
             "source": "OpenStreetMap contributors, ODbL"}
     i4, u1 = "<i4", "u1"
     data = {
@@ -473,7 +519,7 @@ def main():
         padded.append(blob)
         offset += len(blob)
     with open(target, "wb") as out:
-        out.write(MAGIC + struct.pack("<q", len(blobs)) + table + b"".join(padded))
+        out.write(MAGIC + struct.pack("<q", len(blobs)) + table + b"".join(padded) + edge_limit.tobytes())
     print(f"{target}: {offset / 1e6:.1f} MB, data of {date}")
 
 
