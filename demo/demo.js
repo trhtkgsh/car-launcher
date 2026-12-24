@@ -1,6 +1,6 @@
 // An interactive copy of the launcher's screens. Nothing here reaches a real car, phone or radio.
 import { ICONS } from './icons.js';
-import { COLUMNS, ROWS, SMALLEST, move, resize, add, colours, sunIsUp } from './rules.js';
+import { COLUMNS, ROWS, SMALLEST, move, resize, insert, valid, colours, sunIsUp, dates } from './rules.js';
 import { Drive, kmText, timeText } from './drive.js';
 import { SCENES, draw, picture } from './scenes.js';
 
@@ -13,13 +13,17 @@ const tile = (text, name, act, kind = '', arg = '') => `<button class="tile ${ki
 const only = (label, name, act, arg = '', kind = '') => `<button class="icon-btn ${kind}" aria-label="${esc(label)}" title="${esc(label)}" data-do="${act}" data-arg="${esc(arg)}">${icon(name)}</button>`;
 const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-const PANELS = { map: ['מפה', 'map'], clock: ['שעון', 'clock'], media: ['מדיה', 'song'], radio: ['רדיו', 'radio'], phone: ['טלפון', 'phone'], speed: ['מהירות', 'gauge'], shortcuts: ['קיצורי דרך', 'apps'] };
+const PANELS = { map: ['מפה', 'map'], clock: ['שעון', 'clock'], media: ['שמע ווידאו', 'media'], radio: ['רדיו', 'radio'], phone: ['טלפון', 'phone'], speed: ['מהירות', 'gauge'], shortcuts: ['קיצורי דרך', 'apps'] };
 const PLACES = { nav: ['ניווט', 'navigation'], phone: ['טלפון', 'phone'], music: ['מוזיקה', 'song'], radio: ['רדיו', 'radio'], media: ['וידאו', 'video'], settings: ['הגדרות', 'settings'], edit: ['עיצוב', 'edit'], apps: ['הכול', 'apps'] };
+const APPS = { eq: ['אקולייזר', 'equalizer'], files: ['קבצים', 'folder'], hebrew: ['לוח עברי', 'star'], weather: ['מזג אוויר', 'sun'] };
+/** Whatever can stand among the shortcuts. */
+const DOORS = { ...PLACES, ...APPS };
 const COLOURS = { '#f0a83a': 'ענבר', '#e0be62': 'זהב', '#ffd93b': 'צהוב', '#ff8a3d': 'כתום', '#ff7f6b': 'אלמוג', '#f0504e': 'אדום', '#ff8fb8': 'ורוד', '#e06bd6': 'מג׳נטה', '#b48cff': 'סגול', '#8088ff': 'אינדיגו', '#6f9dff': 'כחול', '#45c4f5': 'תכלת', '#4cc9b0': 'טורקיז', '#7ccf6a': 'ירוק', '#b9db4a': 'ליים', '#d9d4c8': 'חול' };
 const SHELL_NAMES = { SLATE: 'אפור כחלחל', BLACK: 'שחור מלא', MIDNIGHT: 'כחול לילה', GRAPHITE: 'חום חם', FOREST: 'ירוק יער', WINE: 'בורדו' };
 const CORNERS = { SHARP: ['ישרות', 6, 4], ROUND: ['מעוגלות', 20, 14], SOFT: ['רכות', 34, 26] };
 const FRAMES = { NONE: 'בלי', LINE: 'קו עדין', ACCENT: 'קו צבעוני' };
 const CLOCKS = { RING: 'עיגול', BAR: 'פס', HANDS: 'מחוגים' };
+const SCALES = { REGULAR: 1, SMALL: 0.8, TINY: 0.64 }, DISPLAYS = { REGULAR: 'רגילה', SMALL: 'קטנה', TINY: 'זעירה' };
 const LOOK = { mode: 'dark', accent: '#f0a83a', background: 'plain', opacity: 90, shell: 'SLATE', corners: 'ROUND', frame: 'NONE', clock: 'RING' };
 /** A whole look by one touch. */
 const SETS = {
@@ -30,8 +34,8 @@ const SETS = {
 const setOf = id => ({ ...LOOK, ...SETS[id][1] });
 const place = (id, column, row, width, height) => ({ id, column, row, width, height });
 const DEFAULTS = () => ({
-  layout: [place('map', 0, 0, 5, 5), place('clock', 5, 0, 4, 3), place('radio', 5, 3, 2, 2), place('speed', 7, 3, 2, 2), place('media', 9, 0, 3, 5), place('shortcuts', 0, 5, 12, 1)],
-  look: { ...LOOK }, shortcuts: ['nav', 'phone', 'music', 'media', 'edit', 'apps'], turns: true,
+  columns: COLUMNS, layout: [place('map', 0, 0, 10, 10), place('clock', 10, 0, 8, 6), place('media', 18, 0, 6, 10), place('radio', 10, 6, 4, 4), place('speed', 14, 6, 4, 4), place('shortcuts', 0, 10, 24, 2)],
+  look: { ...LOOK }, shortcuts: ['nav', 'phone', 'music', 'media', 'edit', 'apps'], turns: true, display: 'REGULAR', date: { kind: 'GREGORIAN', hebrewFirst: true, beside: false },
 });
 const song = (title, artist, album, folder, length, drive = 'זיכרון המכשיר') => ({ title, artist, album, folder, length, drive });
 const SONGS = [
@@ -59,18 +63,31 @@ const DATA = () => ({
 const asked = new URLSearchParams(location.search), bare = asked.has('bare');
 let settings = (bare ? null : load()) ?? DEFAULTS();
 let data = DATA();
-let page = 'home', history = [], sheet = null, call = null, usb = false, scanning = false;
-const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', grid: false, mediaFind: null, look: 'sets', music: 'folders', inside: null, map: null };
+let page = 'home', history = [], call = null, usb = false, scanning = false;
+const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', grid: false, mediaFind: null, music: 'folders', inside: null, part: 'panels', chosen: null, message: null, loud: false, app: '', tools: false, from: 'home', looked: false };
 const radio = { on: false, mhz: 91.1 };
 const player = { list: [], i: -1, at: 0, playing: false, shuffle: false, repeat: 'off' };
 /** The open video, and what the owner chose in the player. */
 const film = { i: -1, playing: false, small: false, x: 0, y: 0, library: true, controls: 0, locked: false, sheet: null, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'window', told: null };
-const roads = { picture: '21.12.2026', nav: '22.12.2026', state: 'idle', percent: 0 };
+/** The maps and the launcher itself: what is installed, and what the search for something newer is doing. */
+const roads = { map: true, picture: '21.12.2026', nav: '21.12.2026', state: 'idle', percent: 0, timer: 0, app: 'idle' }, NEWER = '24.12.2026';
+const volume = { level: 14, max: 40, muted: false };
 const drive = new Drive(() => paint());
 drive.turns = settings.turns;
 drive.progressed = () => { for (const [q, html] of [['#guide', guideCard], ['#left', leftCard], ['#nextturn', nextTurn], ['#trip', tripCard]]) { const e = $(q); if (e) put(e, html()); } };
 
-function load() { try { return JSON.parse(localStorage.getItem('car-demo-9')); } catch { return null; } }
+/** Settings of an earlier version: its grid was twice as coarse, and it had less to choose from. */
+function load() {
+  try {
+    const kept = JSON.parse(localStorage.getItem('car-demo-9')), usual = DEFAULTS();
+    if (!kept) return null;
+    const layout = (kept.columns ? kept.layout : kept.layout.map(p => place(p.id, p.column * 2, p.row * 2, p.width * 2, p.height * 2))).filter(p => PANELS[p.id]);
+    // The way to the editing screen is always there.
+    const whole = !valid(layout) ? usual.layout : layout.some(p => p.id === 'shortcuts') ? layout : insert(layout, usual.layout.find(p => p.id === 'shortcuts')) ?? usual.layout;
+    const shortcuts = kept.shortcuts.filter(id => DOORS[id]);
+    return { ...usual, layout: whole, look: { ...usual.look, ...kept.look }, shortcuts: shortcuts.includes('edit') ? shortcuts : [...shortcuts, 'edit'], turns: kept.turns ?? true, display: SCALES[kept.display] ? kept.display : 'REGULAR', date: { ...usual.date, ...kept.date } };
+  } catch { return null; }
+}
 function save() { if (bare) return; try { localStorage.setItem('car-demo-9', JSON.stringify(settings)); } catch { /* A private window keeps nothing. */ } }
 const put = (e, html) => { if (e.shown !== html) { e.innerHTML = html; e.shown = html; } };
 const dark = () => settings.look.mode === 'auto' ? !sunIsUp(Date.now(), 31.8, 35.2) : settings.look.mode === 'dark';
@@ -97,39 +114,182 @@ function turnSvg(step, size) {
   return wrap(`<path d="M${x},21.5V${y}L${tx.toFixed(2)},${ty.toFixed(2)}"/>` + head(+tx.toFixed(2), +ty.toFixed(2), angle));
 }
 
-const FACES = {
-  map: () => `<div class="map" data-map="panel"></div><div class="over"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow" id="nextturn">${nextTurn()}</div>${compass()}</div><div><div class="credit">© OpenStreetMap, המפה מתאריך ${roads.picture}</div>${drive.nav.stage === 'DRIVING' ? `<button class="card trip" id="trip" data-do="go" data-arg="nav" aria-label="נתוני הנסיעה">${tripCard()}</button>` : btn('פתח ניווט', 'navigation', 'go', 'primary wide', 'nav')}</div></div>`,
-  clock: () => ({
-    RING: '<div class="clock"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--track)" stroke-width="3"/><path class="arc" fill="none" stroke="var(--accent)" stroke-width="3"/><circle class="dot" r="2.7" fill="var(--text)"/></svg><div class="t"><b></b><span class="muted"></span></div></div>',
-    BAR: '<div class="clock line"><div class="t"><b></b><span class="muted"></span></div><div class="seconds" dir="ltr"><i></i></div></div>',
-    HANDS: `<div class="clock"><svg viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({ length: 60 }, (_, i) => `<path d="M0,-47.500V${i % 5 ? -45.5 : -43.5}" transform="rotate(${i * 6})" stroke="var(--${i % 5 ? 'track' : 'accent'})" stroke-width="${i % 5 ? 0.6 : 1.1}" stroke-linecap="round"/>`).join('')}${Array.from({ length: 12 }, (_, i) => { const a = (i + 1) * Math.PI / 6; return `<text x="${36.5 * Math.sin(a)}" y="${3.6 - 36.5 * Math.cos(a)}" font-size="10" font-weight="500" text-anchor="middle" fill="var(--text)">${i + 1}</text>`; }).join('')}<text class="date" y="19" font-size="6.400" text-anchor="middle" fill="var(--muted)"></text><g stroke-linecap="round"><path class="hour" d="M0,5V-23" stroke="var(--text)" stroke-width="2.800"/><path class="minute" d="M0,5V-34" stroke="var(--text)" stroke-width="1.900"/><path class="second" d="M0,5V-40" stroke="var(--accent)" stroke-width="0.800"/></g><circle r="2.300" fill="var(--accent)"/></svg></div>`,
-  })[settings.look.clock],
-  speed: () => '<div class="gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18.9,81.1A44,44 0 1 1 81.1,81.1" fill="none" stroke="var(--track)" stroke-width="5" stroke-linecap="round"/><path class="arc" d="M18.9,81.1A44,44 0 1 1 81.1,81.1" pathLength="100" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 200"/></svg><div class="t"><b style="font-size:64px"></b><span class="muted"></span></div></div>',
-  media: () => {
-    const tall = settings.layout.find(p => p.id === 'media').height >= 4, v = shownFilm(), s = now();
-    // An open video that is paused gives way to a song that plays.
-    const film_ = v && (film.playing || !(s && player.playing)), waits = VIDEOS.find(x => x !== v && x.state === 'progress' && reachable(x)) ?? VIDEOS.find(x => x !== v && x.state === 'new' && reachable(x));
-    const fresh = VIDEOS.filter(x => x.state === 'new' && reachable(x)).length;
-    const doors = `<div class="foot"><button data-do="go" data-arg="music"><span class="accent">${icon('song')}</span><span>שמע</span></button><button data-do="go" data-arg="media"><span class="accent">${icon('video')}</span><span>וידאו${fresh ? ` (${fresh})` : ''}</span></button></div>`;
-    const line = (at, length) => `<span class="bar" dir="ltr" style="width:100%"><i id="mediabar" style="width:${at / length * 100}%"></i></span>`;
-    const keys = (playing, back, on, next) => `<div class="keys3" dir="ltr">${only('הקודם', 'step_back', back)}${only(playing ? 'השהיה' : 'ניגון', playing ? 'pause' : 'play', on, '', 'main')}${only('הבא', 'step_forward', next)}</div>`;
-    const offer = x => `<button class="offer" data-do="play-video" data-arg="${VIDEOS.indexOf(x)}"><img src="${picture(x.film, false, HUES)}" alt=""><span class="one">${x.name}</span><span class="muted small">${x.at ? `המשך מ־${minutes(x.at)}` : 'סרטון חדש'}</span></button>`;
-    if (!film_ && !s) return `<div class="mediabox">${waits && tall ? `<button class="wait" data-do="play-video" data-arg="${VIDEOS.indexOf(waits)}"><img src="${picture(waits.film, false, HUES)}" alt=""><span class="one">${waits.name}</span><span class="muted small">${waits.at ? `המשך מ־${minutes(waits.at)}` : 'סרטון חדש'}</span>${line(waits.at, waits.length)}</button>` : waits ? offer(waits) : ''}</div>${doors}`;
-    const main = film_ ? `<button class="playing" data-do="open-video">${tall ? `<img class="art" src="${picture(v.film, false, HUES)}" alt="">` : ''}<span class="one">${v.name}</span><span class="muted small one">${v.folder}</span>${line(v.at, v.length)}</button>${keys(film.playing, 'video-previous', 'panel-video', 'video-next')}`
-      : `<button class="playing" data-do="go" data-arg="music">${tall ? `<span class="art cover">${icon('song', 60)}</span>` : ''}<span class="one">${s.title}</span><span class="muted small one">${s.artist}</span>${line(player.at, s.length)}</button>${keys(player.playing, 'previous', 'toggle', 'next')}`;
-    return `<div class="mediabox">${main}${tall && waits ? offer(waits) : ''}</div>${tall ? doors : ''}`;
+// ---- The panels. Each is drawn for the size it has, and what does not fit is left out, as in the launcher.
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pen = document.createElement('canvas').getContext('2d');
+const wide = (text, size) => { pen.font = `${size}px Roboto,"Segoe UI",Arial,sans-serif`; return pen.measureText(text).width; };
+/** One line that gets smaller until it fits, and only then is cut. */
+const fitted = (text, room, size = 24) => `<span class="one" style="max-width:100%;font-size:${clamp(size * room / (wide(text, size) + 1), 11, size).toFixed(1)}px">${esc(text)}</span>`;
+/** What is left of a panel that has no room for more: its icon, and one line beside it or under it where that fits. */
+function small(w, h, name, text, act, arg = '', kind = 'accent') {
+  const row = w >= 120 && w >= h * 1.6, named = row || h >= 84 && w >= 64, size = row ? clamp(h - 8, 20, 40) : named ? 40 : clamp(Math.min(w, h) - 10, 18, 48);
+  return `<button class="less ${row ? 'beside' : ''}" data-do="${act}" data-arg="${esc(arg)}" aria-label="${esc(text)}"><span class="${kind}">${icon(name, size)}</span>${named ? fitted(text, row ? w - size - 30 : w - 12) : ''}</button>`;
+}
+const key = (label, name, act, arg = '', more = '', kind = '') => `<button class="key ${kind}" ${more} aria-label="${label}" title="${label}" data-do="${act}" data-arg="${esc(arg)}">${icon(name)}</button>`;
+const progress = part => `<span class="bar" dir="ltr" style="width:100%"><i style="width:${part * 100}%"></i></span>`;
+
+const evening = () => { const t = new Date(); return t.getHours() >= 12 && !sunIsUp(t.getTime(), 31.8, 35.2); };
+const shownDates = () => dates(new Date(), evening(), settings.date);
+/** Within `room`, each as long as fits: without the year or the day of the week, and then smaller. */
+function dateLines(all, beside, size, room, more = '') {
+  const taken = i => { const each = all.map(d => wide(d[i], size)); return beside ? each.reduce((a, b) => a + b) + (each.length - 1) * 20 : Math.max(...each); };
+  const i = taken(0) <= room ? 0 : 1, height = i ? size * clamp(room / taken(1), Math.min(1, 11 / size), 1) : size;
+  return `<span class="dates muted ${beside ? 'beside' : ''}" style="font-size:${height.toFixed(1)}px;${more}">${all.map(d => `<span>${d[i]}</span>`).join(beside ? '<i></i>' : '')}</span>`;
+}
+const seconds = high => `<div class="seconds" dir="ltr" style="height:${high}px"><i style="--high:${high}px"></i></div>`;
+/** Too low for a round clock and for a date under the time. */
+const flat = (w, h) => h < 130 && w >= h * 1.9;
+const roundClock = (w, h) => settings.look.clock !== 'BAR' && !flat(w, h);
+const CLOCK_FACES = {
+  FLAT(w, h, all) {
+    const bar = settings.look.clock === 'BAR' && h >= 70, high = h - (bar ? 22 : 4), left = w - high * 1.75 - 36;
+    return `<div class="clock line" style="padding:2px 12px"><div class="t row"><b data-time style="font-size:${high * 0.66}px"></b>${left >= 84 ? dateLines(all, false, clamp(high / (all.length > 1 ? 3.2 : 2.6), 12, 28), left) : ''}</div>${bar ? `<div style="padding-bottom:8px">${seconds(8)}</div>` : ''}</div>`;
   },
-  radio: () => `<button class="above" data-do="go" data-arg="radio"><span class="${radio.on ? 'accent' : 'muted'}">${icon('radio')}</span><span class="one" style="max-width:100%">${stationName()}</span><span class="muted">FM ${radio.mhz.toFixed(1)}</span></button><div class="foot">${radio.on ? only('התחנה הבאה', 'step_forward', 'station', '1') + only('התחנה הקודמת', 'step_back', 'station', '-1') : `<button data-do="radio-on">${icon('play')}<span>הפעלה</span></button>`}</div>`,
-  phone: () => `<button class="above" data-do="go" data-arg="phone"><span class="accent">${icon('phone')}</span><span>${data.favourites.length ? title(data.favourites[0]) : 'טלפון'}</span></button><div class="foot"><button data-do="dialler">${icon('keypad')}<span>חייגן</span></button></div>`,
-  shortcuts: () => `<div class="short">${settings.shortcuts.map(id => `<button data-do="go" data-arg="${id}"><span class="accent">${icon(PLACES[id][1])}</span><span class="one">${PLACES[id][0]}</span></button>`).join('')}</div>`,
+  RING(w, h, all, beside) {
+    const d = Math.min(w, h), two = all.length > 1 && !beside;
+    return `<div class="clock"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="var(--track)" stroke-width="3"/><path class="arc" fill="none" stroke="var(--accent)" stroke-width="3"/><circle class="dot" r="2.7" fill="var(--text)"/></svg><div class="t"><b data-time style="font-size:${d * (two ? 0.27 : 0.3)}px"></b>${d >= 140 ? dateLines(all, beside, clamp(d * (two ? 0.072 : 0.08), 12, 28), d * (two ? 0.64 : 0.72)) : ''}</div></div>`;
+  },
+  BAR(w, h, all, beside) {
+    const low = h < 140, side = w < 84 ? 6 : low || w < 170 ? 10 : 20, room = w - side * 2;
+    // In a narrow and high panel the minutes stand under the hours, and so all four digits are twice as large.
+    const tower = room < 90 && h >= w * 1.5, apart = beside && room >= 230, dated = !low && room >= 60, two = all.length > 1 && !apart, date = clamp(h * 0.08, 15, 28);
+    const left = h - (low ? 28 : 48) - (dated ? date * (two ? 2.6 : 1.3) : 0), size = tower ? Math.min(room * 0.8, left / 2.3) : Math.min(room * 0.38, left / 1.15, h * 0.48);
+    return `<div class="clock line" style="padding:${low ? 8 : 14}px ${side}px"><div class="t" style="gap:0">${(tower ? ['0', '1'] : ['']).map(part => `<b data-time="${part}" style="font-size:${size}px;line-height:1.1"></b>`).join('')}${dated ? dateLines(all, apart, date, room) : ''}</div>${seconds(low || side < 10 ? 8 : 14)}</div>`;
+  },
+  HANDS(w, h, all, beside) {
+    const d = Math.min(w, h), size = clamp(d * 0.064, 12, 24), at = y => `position:absolute;top:${(0.5 + y) * 100}%;left:50%;transform:translate(-50%,-50%)`;
+    // One date over the middle and the other under it, as on a watch.
+    const dated = d < 170 ? '' : all.length === 1 || beside ? dateLines(all, beside, size, d * 0.5, at(0.17)) : all.map((date, i) => dateLines([date], false, size, d * 0.46, at(i ? 0.17 : -0.17))).join('');
+    return `<div class="clock"><svg viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({ length: 60 }, (_, i) => `<path d="M0,-47.500V${i % 5 ? -45.5 : -43.5}" transform="rotate(${i * 6})" stroke="var(--${i % 5 ? 'track' : 'accent'})" stroke-width="${i % 5 ? 0.6 : 1.1}" stroke-linecap="round"/>`).join('')}${d < 110 ? '' : Array.from({ length: 12 }, (_, i) => { const a = (i + 1) * Math.PI / 6; return `<text x="${36.5 * Math.sin(a)}" y="${3.6 - 36.5 * Math.cos(a)}" font-size="10" font-weight="500" text-anchor="middle" fill="var(--text)">${i + 1}</text>`; }).join('')}</svg>${dated}<svg viewBox="-50 -50 100 100" aria-hidden="true"><g stroke-linecap="round"><path class="hour" d="M0,5V-23" stroke="var(--text)" stroke-width="2.800"/><path class="minute" d="M0,5V-34" stroke="var(--text)" stroke-width="1.900"/><path class="second" d="M0,5V-40" stroke="var(--accent)" stroke-width="0.800"/></g><circle r="2.300" fill="var(--accent)"/></svg></div>`;
+  },
 };
 
-const compass = () => `<button class="icon-btn solid" data-do="turns" aria-label="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}" title="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}"><span id="needle" class="${drive.turns ? 'accent' : ''}" style="display:flex">${icon('compass')}</span></button>`;
-function nextTurn() {
-  const p = drive.nav.progress;
-  if (drive.nav.stage !== 'DRIVING' || !p) return `<span class="tag">${icon('position')}<span>${drive.live ? 'המיקום שלי' : 'אין קליטת GPS'}</span></span>`;
-  return `<button class="row card" style="flex-direction:row;padding:8px 14px;width:100%" data-do="go" data-arg="nav">${turnSvg(p.step, 52)}<span class="grow"><span class="big${drive.live ? '' : ' muted'}" style="display:block">${kmText(p.left)}</span><span class="muted one" style="display:block">${drive.live ? p.step.road : 'אין קליטת GPS'}</span></span></button>`;
+/** How loud the car plays. Quieter on the left, louder on the right, and a bar between them where it fits. */
+function volumeRow(w, h) {
+  const size = clamp(h - 10, 18, 32), k = Math.min(w / 4, 64), off = volume.muted || !volume.level;
+  const one = (label, name, act, arg, width, kind = '', id = '') => `<button ${id} class="key ${kind}" style="flex:${width ? `none;width:${width}px` : 1}" aria-label="${label}" title="${label}" data-do="${act}" data-arg="${arg}">${icon(name, size)}</button>`;
+  const speaker = width => one(volume.muted ? 'ביטול ההשתקה' : 'השתקה', off ? 'volume_off' : 'volume', 'silence', '', width, volume.muted ? 'muted' : 'accent', 'id="speaker"');
+  const less = width => one('חלש יותר', 'minus', 'volume', -1, width), more = width => one('חזק יותר', 'plus', 'volume', 1, width);
+  return `<div class="keyrow volume" dir="ltr">${w < 150 ? less() + (w >= 100 ? speaker() : '') + more() : `${w >= 260 ? speaker(k * 0.8) : ''}${less(k * 0.9)}<input id="volume" type="range" min="0" max="${volume.max}" value="${volume.muted ? 0 : volume.level}" aria-label="עוצמת השמע">${more(k * 0.9)}`}</div>`;
 }
+const about = v => v.at ? `המשך מ־${minutes(v.at)}` : 'סרטון חדש';
+const still = v => `<img src="${picture(v.film, false, HUES)}" alt="">`;
+const playWith = v => `data-do="play-video" data-arg="${VIDEOS.indexOf(v)}"`;
+const offer = (v, high) => `<button class="offer" style="${high ? `flex:none;height:${high}px` : 'flex:1'}" ${playWith(v)}><span class="shot">${still(v)}<span>${icon('play', 26)}</span></span><span class="grow"><span class="one" style="display:block">${v.name}</span><span class="muted one" style="display:block">${about(v)}</span></span></button>`;
+function mediaFace(w, h) {
+  const v = shownFilm(), s = now(), high = part => `style="flex:none;height:${part}px"`;
+  // An open video that is paused gives way to a song that plays.
+  const main = v && (film.playing || !(s && player.playing))
+    ? { title: v.name, line: v.folder, part: v.at / v.length, playing: film.playing, open: 'data-do="open-video"', keys: ['video-previous', 'panel-video', 'video-next'], art: still(v) }
+    : s && { title: s.title, line: s.artist, part: s.folder === 'שיעורים' ? player.at / s.length : null, playing: player.playing, open: 'data-do="go" data-arg="music"', keys: ['previous', 'toggle', 'next'], art: icon('song', 60) };
+  const waits = VIDEOS.find(x => x !== v && x.state === 'progress' && reachable(x)) ?? VIDEOS.find(x => x !== v && x.state === 'new' && reachable(x)), fresh = VIDEOS.filter(x => x.state === 'new' && reachable(x)).length;
+  const back = () => key('הקודם', 'step_back', main.keys[0]), next = () => key('הבא', 'step_forward', main.keys[2]), play = () => key(main.playing ? 'השהיה' : 'ניגון', main.playing ? 'pause' : 'play', main.keys[1], '', '', 'main');
+  const loudKey = (more = '') => key('עוצמת השמע', 'volume', 'loud', '', more);
+  if (h < 130 || w < 110) {
+    if (ui.loud) return volumeRow(w, h);
+    const k = Math.min(76, h * 1.4), sound = w >= k + 150, rest = w - (sound ? k : 0), one = `style="flex:none;width:${k}px"`;
+    let inner;
+    if (!main) inner = small(rest, h, waits ? 'play' : 'media', waits?.name ?? 'שמע ווידאו', ...waits ? ['play-video', VIDEOS.indexOf(waits)] : ['go', 'media']);
+    else if (h >= 84 && w < k + 110) return `<div class="column"><div style="height:${h / 2}px">${small(w, h / 2, 'song', main.title, ...v && main.title === v.name ? ['open-video'] : ['go', 'music'])}</div><div class="keyrow">${play()}</div></div>`;
+    else {
+      const count = rest < k * 2 ? 1 : rest < k * 3 + 120 ? 2 : 3, names = rest - k * count >= 60, side = names ? one : '';
+      inner = `<div class="keyrow" dir="ltr">${count === 3 ? key('הקודם', 'step_back', main.keys[0], '', side) : ''}${key(main.playing ? 'השהיה' : 'ניגון', main.playing ? 'pause' : 'play', main.keys[1], '', side, 'main')}${count > 1 ? key('הבא', 'step_forward', main.keys[2], '', side) : ''}${names ? `<button class="names" dir="rtl" ${main.open}>${fitted(main.title, rest - k * count - 24)}${h >= 72 ? `<span class="muted one">${main.line}</span>` : ''}</button>` : ''}</div>`;
+    }
+    return `<div class="keyrow" dir="ltr"><div dir="rtl" style="width:${rest}px;height:100%">${inner}</div>${sound ? loudKey(one) : ''}</div>`;
+  }
+  const rows = Math.floor(h / 76), row = Math.min(76, h * 0.45);
+  // The bar has a row of its own in a high panel, and otherwise comes up in the place of the buttons.
+  const bar = h >= (main ? 400 : 230), louder = ui.loud && !bar, low = main && rows < 3, room = (main ? h - row * ((low ? 0 : 1) + (waits && rows >= 4 ? 1 : 0) + (bar ? 1 : 0) + 1) : h - row * (bar ? 2 : 1));
+  const videos = fresh ? `וידאו (${fresh})` : 'וידאו', withKey = !bar && !main && w >= 190, each = w / (withKey ? 2.6 : 2) - 46;
+  const ways = louder && !main ? `<div class="lit" ${high(row)}>${volumeRow(w, row)}</div>` : `<div class="keyrow ways" ${high(row)}><button data-do="go" data-arg="music"><span class="accent">${icon('song', 30)}</span>${fitted('שמע', each)}</button><button data-do="go" data-arg="media"><span class="accent">${icon('video', 30)}</span>${fitted(videos, each)}</button>${withKey ? loudKey('style="flex:.6"') : ''}</div>`;
+  const lit = inner => `<div class="lit">${inner}</div>`, loudness = bar ? `<div ${high(row)}>${volumeRow(w, row)}</div>` : '';
+  if (!main) {
+    const quiet = !waits ? small(w, room, 'media', 'אין כרגע קבצים להמשך', 'go', 'media') : room < 290 ? offer(waits) : `<button class="wait" ${playWith(waits)}><span class="shot" style="height:${Math.min((w - 28) * 9 / 16, room - 128)}px">${still(waits)}<span>${icon('play', 26)}</span></span><span class="one">${waits.name}</span><span class="muted one">${about(waits)}</span>${waits.at ? progress(waits.at / waits.length) : ''}</button>`;
+    return `<div class="column">${quiet}${loudness}${ways}</div>`;
+  }
+  const names = `${fitted(main.title, w - (room >= 180 || w < 230 ? 28 : 28 + 14 + clamp(room - 28, 48, 72)))}<span class="muted one">${main.line}</span>`, line = main.part === null ? '' : progress(main.part).replace('<i', '<i id="mediabar"');
+  const face = room >= 180 ? `<button class="playing" ${main.open}><span class="art" style="--art:${room - (line ? 134 : 120)}px">${main.art}</span>${names}${line}</button>`
+    : `<button class="playing beside" style="padding:${room < 96 ? 4 : 14}px 14px" ${main.open}>${w >= 230 ? `<span class="art" style="--art:${clamp(room - 28, 48, 72)}px">${main.art.replaceAll('60px', '36px')}</span>` : ''}<span class="names">${names}</span></button>`;
+  const keys = louder ? lit(volumeRow(w, row)) : `<div class="keyrow" dir="ltr">${bar || w >= 190 ? back() : ''}${play()}${next()}${bar ? '' : loudKey()}${low && w >= 340 ? key('וידאו', 'video', 'go', 'media') : ''}</div>`;
+  return `<div class="column">${face}<div ${high(row)}>${keys}</div>${loudness}${waits && rows >= 4 ? offer(waits, row) : ''}${low ? '' : ways}</div>`;
+}
+
+const busy = text => `<span class="row busy"><span class="spinning accent">${icon('refresh')}</span>${text}</span>`;
+/** One touch brings the whole country. The other way opens the screen of the maps, for a file on a drive. */
+function noMap(w, h, low) {
+  const s = roads.state, comes = s === 'check' || s === 'load';
+  if (low) return s === 'load' ? small(w, h, 'download', roads.percent + '%', 'maps').replace('class="one"', 'class="one" data-percent') : s === 'check' ? small(w, h, 'download', 'בודק…', 'maps') : small(w, h, 'download', 'הורדת המפות', 'map-fetch');
+  const get = kind => btn('הורדת המפות', 'download', 'map-fetch', 'primary ' + kind), file = kind => btn('מקובץ', 'drive', 'maps', 'in ' + kind);
+  return `<div class="stack" style="gap:20px;padding:24px">${comes ? `<span class="big">המפות יורדות</span>${s === 'check' ? busy('בודק…') : `${progress(roads.percent / 100).replace('<i', '<i data-percentbar')}<span class="muted" data-percent>${roads.percent}%</span>`}${btn('ביטול', 'close', 'map-cancel', 'in')}`
+    : `<span class="big">אין עדיין מפה</span>${h >= 300 ? '<span class="muted">מפת כל הארץ, כ־240 מ"ב. צריך Wi-Fi או שיתוף מהטלפון.</span>' : ''}${w >= 480 ? `<div class="row">${get('')}${file('')}</div>` : h >= 420 ? `<div style="display:flex;flex-direction:column;gap:12px">${get('wide')}${file('wide')}</div>` : get('')}`}</div>`;
+}
+/** The size left for the next turn, and whether there is room to tell of the reception. */
+let turnRoom = [400, 90, true];
+
+const FACES = {
+  map(w, h) {
+    const on = drive.nav.stage === 'DRIVING', low = w < 230 || h < 180, whole = h < 290 || w < 180, least = Math.min(w, h);
+    // A map of the size of a stamp shows nothing.
+    if (least < 90) { turnRoom = [w, h]; return on ? `<div id="nextturn" style="height:100%">${nextTurn()}</div>` : small(w, h, 'navigation', 'פתח ניווט', 'go', 'nav'); }
+    if (!roads.map) return noMap(w, h, low);
+    turnRoom = [w - (low ? 12 : 108), h < 200 ? 60 : 90, !low && h >= 240 && w >= 290];
+    const trip = on && w >= 280 && h >= 260 ? `<button class="card trip" id="trip" data-do="go" data-arg="nav" aria-label="נתוני הנסיעה">${tripCard()}</button>` : !on && !whole ? btn('פתח ניווט', 'navigation', 'go', 'primary wide', 'nav') : '';
+    return `<div class="map" data-map="panel" style="--car:${least < 160 ? 48 : 84}px"></div>${whole ? '<button class="whole" data-do="go" data-arg="nav" aria-label="פתח ניווט"></button>' : ''}<div class="over ${low ? 'low' : ''} ${whole ? 'through' : ''}"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow" id="nextturn">${nextTurn()}</div>${low ? '' : compass()}</div><div>${low ? '' : `<div class="credit one">© OpenStreetMap, המפה מתאריך ${roads.picture}</div>`}${trip}</div></div>`;
+  },
+  clock(w, h) { return CLOCK_FACES[flat(w, h) ? 'FLAT' : settings.look.clock](w, h, shownDates(), settings.date.beside); },
+  speed(w, h) {
+    const side = Math.min(w, h);
+    // Too low for a ring: the number alone, with the unit beside it.
+    if (w >= h * 1.7 && side < 150) return `<div class="gauge row" style="justify-content:center;gap:${side * 0.14}px"><b style="font-size:${side * 0.62}px"></b>${side >= 64 ? '<span class="muted"></span>' : ''}</div>`;
+    return `<div style="height:100%;padding:${side < 120 ? 4 : 10}px"><div class="gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18.9,81.1A44,44 0 1 1 81.1,81.1" fill="none" stroke="var(--track)" stroke-width="5" stroke-linecap="round"/><path class="arc" d="M18.9,81.1A44,44 0 1 1 81.1,81.1" pathLength="100" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 200"/></svg><div class="t"><b style="font-size:${side * 0.36}px"></b>${side >= 150 ? '<span class="muted"></span>' : ''}</div></div></div>`;
+  },
+  media: mediaFace,
+  radio(w, h) {
+    const name = stationName(), fm = `FM ${radio.mhz.toFixed(1)}`, kind = radio.on ? 'accent' : 'muted', open = ['radio', name, 'go', 'radio', kind];
+    const back = more => key('התחנה הקודמת', 'step_back', 'station', '-1', more), next = more => key('התחנה הבאה', 'step_forward', 'station', '1', more);
+    if (h < 140 || w < 110) {
+      const k = Math.min(76, h * 1.3), one = `style="flex:none;width:${k}px"`;
+      if (w < k * 2 + 90) return small(w, h, ...open);
+      return `<div class="keyrow" dir="ltr">${radio.on ? back(one) : key('הפעלה', 'play', 'radio-on', '', one)}<div dir="rtl" class="grow" style="height:100%">${small(w - k * (radio.on ? 2 : 1), h, ...open)}</div>${radio.on ? next(one) : ''}</div>`;
+    }
+    const foot = Math.min(76, h * 0.42);
+    return `<div class="column"><button class="playing" style="padding:4px 12px" data-do="go" data-arg="radio">${h < 190 ? '' : `<span class="${kind}" style="display:flex">${icon('radio')}</span>`}<span class="one">${esc(name)}</span>${name === fm ? '' : `<span class="muted">${fm}</span>`}</button><div class="keyrow ways" dir="ltr" style="flex:none;height:${foot}px">${radio.on ? back() + next() : `<button data-do="radio-on" dir="rtl">${icon('play')}<span>הפעלה</span></button>`}</div></div>`;
+  },
+  phone(w, h) {
+    const row = Math.min(76, h / 2), call_ = (number, inner) => `<button class="entry" data-do="dial" data-arg="${number}"><span class="accent">${icon('phone')}</span><span class="one">${inner}</span></button>`;
+    // Too low for two rows: the first favourites beside each other, and then the way to the rest.
+    if (row < 56 || w < 110) {
+      const beside_ = data.favourites.slice(0, Math.max(0, Math.floor((w - 76) / 150)));
+      if (!beside_.length) return small(w, h, 'phone', 'טלפון', 'go', 'phone');
+      return `<div class="keyrow">${beside_.map(n => `<div class="grow" style="height:100%">${small((w - 76) / beside_.length, h, 'phone', title(n), 'dial', n)}</div>`).join('')}${key('חייגן', 'keypad', 'dialler', '', 'style="flex:none;width:76px"')}</div>`;
+    }
+    const lines = data.favourites.slice(0, Math.floor((h - row) / row));
+    return `<div class="column">${lines.length ? lines.map(n => call_(n, esc(title(n)))).join('') : `<div class="grow">${small(w, h - row, 'phone', 'טלפון', 'go', 'phone')}</div>`}<div class="keyrow ways" style="flex:none;height:${row}px"><button data-do="dialler">${icon('keypad')}${fitted('חייגן', w - 82)}</button></div></div>`;
+  },
+  shortcuts(w, h) {
+    // In a low or a narrow panel the icons stand without their names, and closer.
+    const named = h >= 72 && w >= 72, rows = Math.max(1, Math.floor(h / (named ? 80 : 52))), columns = Math.max(1, Math.floor(w / (named ? 96 : 52)));
+    const shown = fitting(settings.shortcuts, rows * columns), each = clamp(Math.ceil(shown.length / rows), 1, columns), size = Math.max(16, Math.min(w / each - 8, h / rows - 8, 46));
+    return `<div class="short" style="grid-template-columns:repeat(${each},1fr)">${shown.map(id => `<button data-do="go" data-arg="${id}" aria-label="${DOORS[id][0]}"><span class="accent">${icon(DOORS[id][1], size)}</span>${named ? `<span class="one">${DOORS[id][0]}</span>` : ''}</button>`).join('')}</div>`;
+  },
+};
+/** Where there is room for only some of them: the way to the editing, the way to everything, and then the first ones. */
+function fitting(all, room) {
+  if (all.length <= room) return all;
+  const kept = [...new Set(['edit', 'apps', ...all])].slice(0, room);
+  return (all.includes('apps') ? all : [...all, 'apps']).filter(id => kept.includes(id));
+}
+
+const compass = () => `<button class="icon-btn solid" data-do="turns" aria-label="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}" title="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}"><span id="needle" class="${drive.turns ? 'accent' : ''}" style="display:flex">${icon('compass')}</span></button>`;
+/** The turn and the way to it come first, and the name of the road only where it fits. */
+function nextTurn() {
+  const p = drive.nav.progress, [w, h, tagged] = turnRoom, dim = drive.live ? '' : ' muted';
+  if (drive.nav.stage !== 'DRIVING' || !p) return tagged ? `<span class="tag">${icon('position')}<span>${drive.live ? 'המיקום שלי' : 'אין קליטת GPS'}</span></span>` : '';
+  if (w < 200 || h < 72) { const row = w >= h * 1.4, size = clamp(Math.min(w, h) - 10, 20, 48); return `<button class="turning ${row ? 'beside' : ''}" style="height:${h}px" data-do="go" data-arg="nav">${turnSvg(p.step, size)}${row || h >= 64 ? `<span class="${dim}">${fitted(kmText(p.left), row ? w - size - 16 : w - 8, row ? 32 : 24)}</span>` : ''}</button>`; }
+  return `<button class="row card" style="flex-direction:row;padding:8px 14px;width:100%" data-do="go" data-arg="nav">${turnSvg(p.step, 52)}<span class="grow"><span class="big${dim}" style="display:block">${kmText(p.left)}</span><span class="muted one" style="display:block">${drive.live ? p.step.road : 'אין קליטת GPS'}</span></span></button>`;
+}
+
 const guideCard = () => { const p = drive.nav.progress; return p ? `<div class="card"><div class="row" style="gap:18px">${turnSvg(p.step, 84)}<span class="${drive.live ? '' : 'muted'}" style="font-size:52px;font-weight:600">${kmText(p.left)}</span></div><div style="font-size:28px">${p.step.turn === 'ARRIVE' ? 'אל היעד' : p.step.text}</div></div>${p.then ? `<div class="tag" style="margin-top:8px;border-radius:var(--rs);padding:10px 18px"><span class="muted">ואחר כך</span>${turnSvg(p.then, 34)}</div>` : ''}` : ''; };
 const clockAt = s => new Date(Date.now() + s * 1000).toTimeString().slice(0, 5);
 const leftCard = () => { const p = drive.nav.progress; return p ? `<div class="row" style="justify-content:space-between"><span class="big">${clockAt(p.seconds)}</span><span class="muted">${timeText(p.seconds)}</span><span class="muted">${kmText(p.metres)}</span></div>` : ''; };
@@ -137,24 +297,41 @@ const leftCard = () => { const p = drive.nav.progress; return p ? `<div class="r
 const tripCard = () => { const p = drive.nav.progress, r = drive.nav.route; return p && r ? `<span class="row" style="justify-content:space-between;width:100%"><span class="row" style="gap:8px"><span class="accent">${icon('flag', 30)}</span><b>${clockAt(p.seconds)}</b></span><span>${timeText(p.seconds)}</span><span class="muted">${kmText(p.metres)}</span></span><span class="bar" dir="ltr" style="width:100%"><i style="width:${Math.max(0, Math.min(100, (1 - p.metres / r.at.at(-1)) * 100))}%"></i></span>` : ''; };
 
 const HUES = { bg: '#0d1117', accent: '#f0a83a', text: '#f2f4f7' };
-const step = () => [(1280 - 24 + 12) / COLUMNS, 0];
-function box(p, height) { const w = step()[0], h = (height + 12) / ROWS; return `right:${p.column * w}px;top:${p.row * h}px;width:${p.width * w - 12}px;height:${p.height * h - 12}px`; }
-
 const SCREENS = {
-  home: () => `<div id="grid">${settings.layout.map(p => panel(p, 696)).join('')}</div>`,
-  edit: () => `<div class="row" style="height:76px">${btn('סיום', 'done', 'finish', 'primary')}<div class="grow" style="background:var(--panel);border-radius:var(--rs);padding:4px 14px" id="hint">גרור פנל להזזה. גרור את הפינה לשינוי גודל.</div>${history.length ? btn('ביטול', 'undo', 'undo') : ''}${btn('איפוס', 'reset', 'reset')}${btn('פנלים', 'panels', 'sheet', sheet === 'panels' ? 'primary' : '', 'panels')}${btn('מראה', 'palette', 'sheet', sheet === 'look' ? 'primary' : '', 'look')}</div><div id="grid">${settings.layout.map(p => panel(p, 608, true)).join('')}</div>${sheet ? `<div class="sheet scroll">${sheet === 'look' ? lookSheet() : panelSheet()}</div>` : ''}`,
-  shortcuts: () => `<div class="row">${btn('סיום', 'done', 'open', 'primary', 'edit')}<span class="big grow">קיצורי דרך</span></div><div class="grid2 scroll">${Object.entries(PLACES).map(([id, [name, i]]) => `<button class="choice" style="background:var(--panel)" data-do="shortcut" data-arg="${id}"><span class="accent">${icon(i)}</span><span class="grow">${name}</span>${settings.shortcuts.includes(id) ? icon('done') : ''}</button>`).join('')}</div>`,
+  home: () => `<div id="grid">${settings.layout.map(p => panel(p)).join('')}</div>`, edit: editScreen, apps: appsScreen,
   nav: navScreen, maps: mapsScreen, music: musicScreen, radio: radioScreen, phone: phoneScreen, media: mediaScreen, video: videoScreen, 'video-settings': videoSettings,
-  apps: () => `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow">כל האפליקציות</span>${btn('עדכון מפה', 'map', 'open', '', 'maps')}</div><div class="apps scroll">${[...Object.entries(PLACES).filter(([id]) => id !== 'apps').map(([id, [name, i]]) => [name, i, 'go', id]), ['אקולייזר', 'equalizer'], ['קבצים', 'folder'], ['לוח עברי', 'star'], ['מזג אוויר', 'sun']].map(([name, i, act, arg]) => `<button data-do="${act ?? 'elsewhere'}" data-arg="${arg ?? name}"><span class="face">${icon(i)}</span><span class="one" style="max-width:100%">${name}</span></button>`).join('')}</div>`,
   settings: () => `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow">הגדרות</span></div><div class="empty">ברכב נפתח כאן מסך ההגדרות של המכשיר עצמו.</div>`,
 };
 
-function panel(p, height, editing) {
-  const round = p.id === 'clock' && !editing && settings.look.clock !== 'BAR' ? (() => { const w = p.width * step()[0] - 12, h = p.height * (height + 12) / ROWS - 12, d = Math.min(w, h); return `right:${p.column * step()[0] + (w - d) / 2}px;top:${p.row * (height + 12) / ROWS + (h - d) / 2}px;width:${d}px;height:${d}px`; })() : null;
-  return `<section class="panel${round ? ' round' : ''}${editing ? ' edit' : ''}" data-panel="${p.id}" style="${round ?? box(p, height)}" aria-label="${PANELS[p.id][0]}"><div class="face"${editing ? ' inert' : ' style="height:100%"'}>${FACES[p.id]()}</div>${editing ? `<button class="hide" data-do="hide" data-arg="${p.id}" aria-label="הסתרת ${PANELS[p.id][0]}">${icon('hide')}</button><span class="size" title="שינוי גודל">${icon('size')}</span>` : ''}</section>`;
+/** The edited home screen is shown this many times smaller. */
+const REDUCED = 744 / 1280;
+/** Where a panel stands on a home screen drawn `k` times as large, and in `w` and `h` the size that its content sees. */
+function spot(p, k = 1) {
+  const s = k * SCALES[settings.display], gap = 12 * s, x = (1256 * k + gap) / COLUMNS, y = (696 * k + gap) / ROWS, width = x * p.width - gap, height = y * p.height - gap;
+  return { right: x * p.column, top: y * p.row, width, height, x, y, s, w: width / s, h: height / s };
+}
+const css = ({ right, top, width, height }) => `right:${right}px;top:${top}px;width:${width}px;height:${height}px`;
+function panel(p, k = 1) {
+  const at = spot(p, k), round = p.id === 'clock' && roundClock(at.w, at.h);
+  if (round) { const d = Math.min(at.width, at.height); Object.assign(at, { right: at.right + (at.width - d) / 2, top: at.top + (at.height - d) / 2, width: d, height: d, w: d / at.s, h: d / at.s }); }
+  return `<section class="panel${round ? ' round' : ''}" data-panel="${p.id}" style="${css(at)};--s:${at.s}" aria-label="${PANELS[p.id][0]}"${k === 1 ? '' : ' inert'}><div class="face" style="width:${at.w}px;height:${at.h}px${at.s === 1 ? '' : `;transform:scale(${at.s})`}">${FACES[p.id](at.w, at.h)}</div></section>`;
+}
+/** The corner to pull is as large as a finger even when the panel is not. */
+function corner(p) {
+  const at = spot(p, REDUCED), most = [1256 * REDUCED - 52, 696 * REDUCED - 52];
+  return `<span class="corner" title="גודל ${PANELS[p.id][0]}" style="right:${clamp(at.right + at.width - 26, 0, most[0])}px;top:${clamp(at.top + at.height - 26, 0, most[1])}px">${icon('size', 28)}</span>`;
 }
 
-const PARTS = { sets: ['ערכות', 'star'], colours: ['צבעים', 'palette'], background: ['רקע', 'image'], panels: ['פנלים', 'panels'], clock: ['שעון', 'clock'] };
+const HELP = 'נגיעה בפנל בוחרת אותו. גרירה מזיזה, ופינת הפנל הנבחר משנה את הגודל.', NO_ROOM = 'אין שם מקום. הקטן או הזז קודם פנל אחר.', FULL = 'אין מקום פנוי. הקטן או הסתר פנל אחר.';
+const written = s => JSON.stringify({ ...s, layout: [...s.layout].sort((a, b) => a.id < b.id ? -1 : 1) });
+function editScreen() {
+  const l = settings.look, chosen = settings.layout.find(p => p.id === ui.chosen), vars = Object.entries(colours(dark(), l.accent, l.background === 'plain' ? 1 : l.opacity / 100, l.shell)).map(([k, v]) => `${k}:${v}`).join(';');
+  return `<div class="editing"><div class="desk"><div class="row">${btn('סיום', 'done', 'home', 'primary grow')}${history.length ? btn('ביטול', 'undo', 'undo') : ''}${written(settings) === written(DEFAULTS()) ? '' : btn('איפוס', 'reset', 'reset')}</div>
+<div class="mini" style="width:744px;height:${720 * REDUCED}px;${vars}"><div class="ground">${backdrop()}</div><div id="grid" data-do="choose" style="inset:${12 * REDUCED}px">${settings.layout.map(p => panel(p, REDUCED)).join('')}${settings.layout.map(p => `<button class="hold ${p === chosen ? 'on' : ''}" data-panel="${p.id}" data-do="choose" data-arg="${p.id}" style="${css(spot(p, REDUCED))};--s:${spot(p, REDUCED).s}" aria-label="${PANELS[p.id][0]}"></button>`).join('')}${chosen ? corner(chosen) : ''}</div></div>
+<div id="hint" class="${ui.message ? 'accent' : 'muted'}">${ui.message ?? HELP}</div></div>
+<aside class="tabbed"><div class="scroll" data-tab="${ui.part}">${TABS[ui.part][2]()}</div><nav>${Object.entries(TABS).map(([id, [name, i]]) => `<button class="${ui.part === id ? 'on' : ''}" data-do="part" data-arg="${id}">${icon(i, 30)}${name}</button>`).join('')}</nav></aside></div>`;
+}
+
 /** A little home screen in that look. */
 function preview(look) {
   const night = look.mode !== 'light', c = colours(night, look.accent, 1, look.shell), r = CORNERS[look.corners][1] / 3.4;
@@ -163,31 +340,61 @@ function preview(look) {
   return `<span class="mini-home" style="${back}background-color:${c['--bg']}">${part(5, 8, 40, 60)}${part(49, 8, 46, 60)}${part(5, 74, 90, 18)}<u style="right:58%;top:22%;background:${c['--accent']}"></u></span>`;
 }
 const card = (name, on, act, key, value, inner) => `<button class="pick ${on ? 'on' : ''}" data-do="${act}" data-key="${key}" data-arg="${value}">${inner}<span class="one">${name}</span></button>`;
-function lookSheet() {
-  const l = settings.look, mark = `<span class="mark">${icon('done', 24)}</span>`, three = inner => `<div class="picks">${inner}</div>`;
-  const part = {
-    sets: () => three(Object.entries(SETS).map(([id, [name]]) => card(name, JSON.stringify(setOf(id)) === JSON.stringify(l), 'set', '', id, preview(setOf(id)))).join('')),
-    colours: () => `<h3>יום ולילה</h3>${three([['dark', 'כהה', 'moon'], ['light', 'בהיר', 'sun'], ['auto', 'לפי השקיעה', 'sunset']].map(([id, name, i]) => card(name, l.mode === id, 'look', 'mode', id, icon(i))).join(''))}
-<h3>גוון המעטפת</h3>${three(Object.entries(SHELL_NAMES).map(([id, name]) => card(name, l.shell === id, 'look', 'shell', id, preview({ ...l, shell: id, background: 'plain', mode: dark() ? 'dark' : 'light' }))).join(''))}
-<h3>צבע הדגשה</h3><div class="swatches">${Object.entries(COLOURS).map(([c, name]) => `<button aria-label="${name}" title="${name}" class="${l.accent === c ? 'on' : ''}" style="background-color:${c}" data-do="look" data-key="accent" data-arg="${c}">${l.accent === c ? mark : ''}</button>`).join('')}</div>
-<label class="row"><span class="grow">צבע חופשי</span><input type="color" id="free" value="${l.accent}" style="width:120px;height:56px"></label>`,
-    background: () => `${l.background === 'plain' ? '' : `<label><h3>אטימות הפנלים</h3><input id="opacity" type="range" min="80" max="100" value="${l.opacity}"></label>`}<label class="choice" style="cursor:pointer">${icon('image')}<span class="grow">תמונה מהמכשיר</span><input id="photo" type="file" accept="image/*" hidden></label>
-${three(card('חלק', l.background === 'plain', 'look', 'background', 'plain', '<span class="mini-home" style="background:var(--bg)"></span>') + Object.entries(SCENES).map(([id, name]) => card(name, l.background === id, 'look', 'background', id, `<span class="mini-home" style="background-image:url(${picture(id, dark(), hues())})"></span>`)).join(''))}`,
-    panels: () => `<h3>פינות</h3>${three(Object.entries(CORNERS).map(([id, [name]]) => card(name, l.corners === id, 'look', 'corners', id, preview({ ...l, corners: id }))).join(''))}<h3>מסגרת</h3>${three(Object.entries(FRAMES).map(([id, name]) => card(name, l.frame === id, 'look', 'frame', id, preview({ ...l, frame: id }))).join(''))}`,
-    clock: () => three(Object.entries(CLOCKS).map(([id, name]) => card(name, l.clock === id, 'look', 'clock', id, { RING: '<svg viewBox="0 0 48 48" class="face3"><circle cx="24" cy="24" r="20"/><path d="M24,4A20,20 0 0 1 38,38" class="lit"/><text x="24" y="28">16:30</text></svg>', BAR: '<svg viewBox="0 0 48 48" class="face3"><text x="24" y="26" style="font-size:16px">16:30</text><path d="M5,37H43"/><path d="M5,37H28" class="lit"/></svg>', HANDS: '<svg viewBox="0 0 48 48" class="face3"><circle cx="24" cy="24" r="20"/><path d="M24,24V11M24,24L33,29" class="ink"/><path d="M24,24L13,34" class="lit"/></svg>' }[id])).join('')),
-  }[ui.look]();
-  return `<div class="parts">${Object.entries(PARTS).map(([id, [name, i]]) => tile(name, i, 'look-part', ui.look === id ? 'on' : 'in', id)).join('')}</div>${part}`;
-}
+const three = inner => `<div class="picks">${inner}</div>`;
+/** A question whose answers share one row. */
+const pick = (name, answers, chosen, act, key = '') => `<h3>${name}</h3><div class="trio">${answers.map(([value, text]) => `<button class="one ${value === chosen ? 'on' : ''}" data-do="${act}" data-key="${key}" data-arg="${value}">${text}</button>`).join('')}</div>`;
+const pill = on => `<span class="pill ${on ? 'on' : ''}"><i></i></span>`;
+const note = text => `<span class="muted">${text}</span>`;
+const SMALL_FACES = {
+  RING: '<svg viewBox="0 0 48 48" class="face3"><circle cx="24" cy="24" r="20"/><path d="M24,4A20,20 0 1 1 5.200,30.800" class="lit"/><text x="24" y="28">10:10</text></svg>',
+  BAR: '<svg viewBox="0 0 48 48" class="face3"><text x="24" y="26" style="font-size:16px">10:10</text><path d="M5,37H43"/><path d="M5,37H30" class="lit"/></svg>',
+  HANDS: '<svg viewBox="0 0 48 48" class="face3"><circle cx="24" cy="24" r="20"/><path d="M24,24L16,18.500M24,24L37,16.500" class="ink"/><path d="M24,24L18.500,39" class="lit"/></svg>',
+};
+/** The hue of a colour in degrees, and the colour of a hue. */
+const hueOf = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), most = Math.max(r, g, b), range = most - Math.min(r, g, b); return range ? 60 * (most === r ? ((g - b) / range + 6) % 6 : most === g ? (b - r) / range + 2 : (r - g) / range + 4) : 0; };
+const ofHue = hue => '#' + [5, 3, 1].map(n => { const k = (n + hue / 60) % 6; return Math.round(255 * 0.95 * (1 - 0.68 * clamp(Math.min(k, 4 - k), 0, 1))).toString(16).padStart(2, '0'); }).join('');
+const TABS = {
+  panels: ['פנלים', 'panels', () => `${pick('גודל התצוגה', Object.entries(DISPLAYS), settings.display, 'display')}${settings.display === 'REGULAR' ? '' : note('נכנסים יותר פנלים, והכפתורים קטנים יותר בנסיעה.')}<h3>פנלים מוצגים</h3>${Object.entries(PANELS).map(([id, [name, i]]) => {
+    const p = settings.layout.find(x => x.id === id), chosen = p && ui.chosen === id, always = id === 'shortcuts';
+    const size = (text, k, most) => `<div class="row" style="gap:8px"><span class="grow">${text}</span>${[-1, 1].map(by => `<button class="step" data-again data-do="grow" data-key="${k}" data-arg="${by}" aria-label="${text}: ${by < 0 ? 'פחות' : 'יותר'}">${icon(by < 0 ? 'minus' : 'plus', 30)}</button>`).join(`<bdo dir="ltr" class="value">${p[k]}/${most}</bdo>`)}</div>`;
+    return `<div class="shown ${chosen ? 'on' : ''}"><div class="row" style="gap:0"><button class="open grow ${p ? '' : 'muted'}" data-do="${p ? 'choose' : 'show'}" data-arg="${chosen ? '' : id}"><span class="${p ? 'accent' : ''}">${icon(i, 32)}</span><span class="one">${name}</span></button>${always ? `<span class="end muted">${icon('lock', 30)}</span>` : `<button class="end" role="switch" aria-checked="${!!p}" aria-label="הצגת ${name}" data-do="${p ? 'hide' : 'show'}" data-arg="${id}">${pill(p)}</button>`}</div>${chosen ? `<div class="sizes">${size('רוחב', 'width', COLUMNS)}${size('גובה', 'height', ROWS)}${always ? note('תמיד מוצג, כדי שהעריכה תישאר זמינה') : ''}${p.width < SMALLEST[id][0] || p.height < SMALLEST[id][1] ? note('קטן מהגודל הנוח: מוצג רק מה שנכנס.') : ''}</div>` : ''}</div>`;
+  }).join('')}`],
+  shortcuts: ['קיצורים', 'apps', () => {
+    const one = id => { const on = settings.shortcuts.includes(id), locked = id === 'edit'; return `<button class="choice" data-do="shortcut" data-arg="${id}"${locked ? ' disabled' : ''}><span class="accent">${icon(DOORS[id][1])}</span><span class="grow"><span class="one" style="display:block">${DOORS[id][0]}</span>${locked ? '<span class="muted" style="font-size:19px">תמיד במסך הבית</span>' : ''}</span>${locked ? `<span class="muted">${icon('lock', 30)}</span>` : on ? `<span class="accent">${icon('done')}</span>` : ''}</button>`; };
+    return `<h3>במסך הרכב</h3>${Object.keys(PLACES).map(one).join('')}<h3>שאר האפליקציות</h3>${Object.keys(APPS).map(one).join('')}`;
+  }],
+  sets: ['ערכות', 'star', () => three(Object.entries(SETS).map(([id, [name]]) => card(name, JSON.stringify(setOf(id)) === JSON.stringify(settings.look), 'set', '', id, preview(setOf(id)))).join(''))],
+  look: ['מראה', 'palette', () => {
+    const l = settings.look, mark = `<span class="mark">${icon('done', 24)}</span>`, like = more => preview({ ...l, mode: dark() ? 'dark' : 'light', ...more });
+    return `<h3>יום ולילה</h3>${three([['dark', 'כהה', 'moon'], ['light', 'בהירה', 'sun'], ['auto', 'לפי השקיעה', 'sunset']].map(([id, name, i]) => card(name, l.mode === id, 'look', 'mode', id, icon(i))).join(''))}
+<h3>גוון המעטפת</h3>${three(Object.entries(SHELL_NAMES).map(([id, name]) => card(name, l.shell === id, 'look', 'shell', id, like({ shell: id, background: 'plain' }))).join(''))}
+<h3>צבע הדגשה</h3><div class="swatches">${Object.entries(COLOURS).map(([c, name]) => `<button aria-label="${name}" title="${name}" class="${l.accent === c ? 'on' : ''}" style="background-color:${c}" data-do="look" data-key="accent" data-arg="${c}">${l.accent === c ? mark : ''}</button>`).join('')}</div><input id="hue" class="rainbow" type="range" dir="ltr" min="0" max="359" value="${Math.round(hueOf(l.accent))}" aria-label="צבע חופשי">
+<h3>פינות</h3>${three(Object.entries(CORNERS).map(([id, [name]]) => card(name, l.corners === id, 'look', 'corners', id, like({ corners: id }))).join(''))}<h3>מסגרת</h3>${three(Object.entries(FRAMES).map(([id, name]) => card(name, l.frame === id, 'look', 'frame', id, like({ frame: id }))).join(''))}`;
+  }],
+  background: ['רקע', 'image', () => {
+    const l = settings.look;
+    return `${l.background === 'plain' ? '' : `<h3>אטימות הפנלים</h3><input id="opacity" type="range" dir="ltr" min="80" max="100" value="${l.opacity}" aria-label="אטימות הפנלים">`}<label class="choice ${l.background === 'photo' ? 'on' : ''}" style="cursor:pointer">${icon('image')}<span class="grow">תמונה מהמכשיר</span><input id="photo" type="file" accept="image/*" hidden></label>
+${three(card('חלק', l.background === 'plain', 'look', 'background', 'plain', '<span class="mini-home" style="background:var(--bg)"></span>') + Object.entries(SCENES).map(([id, name]) => card(name, l.background === id, 'look', 'background', id, `<span class="mini-home" style="background-image:url(${picture(id, dark(), hues())})"></span>`)).join(''))}`;
+  }],
+  clock: ['שעון', 'clock', () => {
+    const { kind, hebrewFirst, beside: side } = settings.date;
+    return `${three(Object.entries(CLOCKS).map(([id, name]) => card(name, settings.look.clock === id, 'look', 'clock', id, SMALL_FACES[id])).join(''))}${pick('תאריך', [['GREGORIAN', 'לועזי'], ['HEBREW', 'עברי'], ['BOTH', 'שניהם']], kind, 'date', 'kind')}${kind === 'BOTH' ? pick('מה ראשון', [[true, 'עברי'], [false, 'לועזי']], hebrewFirst, 'date', 'hebrewFirst') + pick('סידור', [[false, 'למעלה ולמטה'], [true, 'ימין ושמאל']], side, 'date', 'beside') : ''}${kind === 'GREGORIAN' ? '' : note('התאריך העברי מתחלף בשקיעה.')}`;
+  }],
+  map: ['מפה', 'position', () => `<button class="choice" role="switch" aria-checked="${settings.turns}" style="background:none;padding:0" data-do="turning"><span class="grow"><span style="display:block">המפה מסתובבת עם הרכב</span>${note('כבוי: הצפון תמיד למעלה')}</span>${pill(settings.turns)}</button>`],
+};
 
-function panelSheet() {
-  const shown = id => settings.layout.some(p => p.id === id);
-  return `<h3>פנלים מוצגים</h3>${Object.entries(PANELS).map(([id, [name, i]]) => `<button class="choice" data-do="${shown(id) ? 'hide' : 'show'}" data-arg="${id}">${icon(i)}<span class="grow">${name}</span>${shown(id) ? icon('done') : ''}</button>`).join('')}<h3>קיצורי דרך</h3>${btn('בחירת קיצורי הדרך', 'apps', 'open', 'in', 'shortcuts')}`;
+function appsScreen() {
+  const all = [...Object.entries(PLACES).filter(([id]) => id !== 'apps'), ...Object.entries(APPS)].filter(([, [name]]) => name.includes(ui.app.trim()));
+  return `<div class="row">${btn('בית', 'home', 'home')}<span class="big" style="padding:0 8px">כל האפליקציות</span>${driving() ? '<span class="grow"></span>' : `<label class="field grow">${icon('search')}<input id="app" placeholder="חיפוש אפליקציה" aria-label="חיפוש אפליקציה" autocomplete="off" value="${esc(ui.app)}">${ui.app ? only('מחיקה', 'close', 'app-clear') : ''}</label>`}${btn('כלים', 'tools', 'tools', ui.tools ? 'primary' : '')}</div>
+${ui.tools ? `<div class="row">${btn('מפות ועדכונים', 'download', 'maps')}${[['בחירת רדיו', 'radio'], ['מדידת ביצועים', 'gauge'], ['בדיקת GPS', 'satellite'], ['דוח רדיו וטלפון', 'save']].map(([name, i]) => btn(name, i, 'elsewhere', '', name)).join('')}</div>` : ''}
+${all.length ? `<div class="apps scroll">${all.map(([id, [name, i]]) => `<button data-do="go" data-arg="${id}"><span class="face">${icon(i)}</span><span class="one" style="max-width:100%">${name}</span></button>`).join('')}</div>` : '<div class="empty">לא נמצאה אפליקציה כזו</div>'}`;
 }
 
 function navScreen() {
   const n = drive.nav, KIND = { FUEL: 'fuel', PARKING: 'parking', SYNAGOGUE: 'synagogue', STREET: 'route', TOWN: 'map', QUARTER: 'map' };
   const rows = list => `<div class="places scroll">${list.map(p => `<button data-do="plan" data-arg="${drive.places.indexOf(p)}"><span class="accent">${icon(KIND[p.kind] ?? 'flag')}</span><span class="grow"><span class="one" style="display:block">${esc(p.name || 'תדלוק')}</span><span class="muted small one" style="display:block">${esc(p.detail)}</span></span><span class="muted small">${kmText(p.metres)}</span></button>`).join('')}</div>`;
   let side;
+  if (!roads.map) return `<div class="grow" style="position:relative;border-radius:var(--r);background:var(--panel)"><div class="side"><div class="card" style="background:var(--track)"><span class="big">אין עדיין מפת ניווט</span>${btn('מפות', 'download', 'maps', 'primary wide')}${btn('אפליקציה אחרת', 'apps', 'elsewhere', 'wide', 'ניווט אחר')}${btn('בית', 'home', 'home', 'wide')}</div></div></div>`;
   if (n.stage === 'DRIVING') side = `<div id="guide">${guideCard()}</div><div class="card" style="margin-top:auto"><div id="left">${leftCard()}</div><div class="row" style="gap:8px">${tile('בית', 'home', 'home', 'in')}${tile(n.sound ? 'הקראה פועלת' : 'מושתק', n.sound ? 'volume' : 'volume_off', 'sound', 'in')}${tile('סיום', 'close', 'nav-stop', 'in')}</div></div>`;
   else if (n.stage !== 'IDLE') {
     const t = n.target, r = n.route;
@@ -196,18 +403,22 @@ function navScreen() {
     const found = ui.quick ? drive.nearest(ui.quick) : ui.where.trim() ? drive.search(ui.where) : null;
     side = `${driving() ? '<div class="card muted">בנסיעה אפשר לבחור מהרשימה</div>' : `<div class="field" style="border-radius:var(--r);padding-left:0"><span class="accent">${icon('search')}</span><input id="where" class="big" placeholder="לאן?" aria-label="לאן?" autocomplete="off" value="${esc(ui.where)}">${ui.where ? only('מחיקה', 'close', 'where-clear') : ''}</div>`}
 <div class="row" style="gap:8px">${[['FUEL', 'תדלוק', 'fuel'], ['PARKING', 'חניה', 'parking'], ['SYNAGOGUE', 'בתי כנסת', 'synagogue']].map(([k, name, i]) => tile(name, i, 'quick', ui.quick === k ? 'on' : '', k)).join('')}</div>
-${found ? (found.length ? rows(found) : '<div class="card muted">לא נמצא. בהדגמה יש יעדים בירושלים בלבד, למשל: יפו, רחביה, הכותל.</div>') : `${n.home || n.work ? `<div class="row" style="gap:8px">${n.home ? btn('הביתה', 'home', 'plan', 'grow', drive.places.indexOf(n.home)) : ''}${n.work ? btn('לעבודה', 'work', 'plan', 'grow', drive.places.indexOf(n.work)) : ''}</div>` : ''}${rows(n.recent.length ? n.recent : drive.places.filter(p => !['FUEL', 'PARKING', 'SYNAGOGUE'].includes(p.kind)).slice(0, 6))}<div class="row" style="gap:8px">${tile('חזרה', 'back', 'home')}${tile('מפות', 'download', 'open', '', 'maps')}${tile('אפליקציה אחרת', 'apps', 'elsewhere', '', 'ניווט אחרת')}</div>`}`;
+${found ? (found.length ? rows(found) : '<div class="card muted">לא נמצא. בהדגמה יש יעדים בירושלים בלבד, למשל: יפו, רחביה, הכותל.</div>') : `${n.home || n.work ? `<div class="row" style="gap:8px">${n.home ? btn('הביתה', 'home', 'plan', 'grow', drive.places.indexOf(n.home)) : ''}${n.work ? btn('לעבודה', 'work', 'plan', 'grow', drive.places.indexOf(n.work)) : ''}</div>` : ''}${rows(n.recent.length ? n.recent : drive.places.filter(p => !['FUEL', 'PARKING', 'SYNAGOGUE'].includes(p.kind)).slice(0, 6))}<div class="row" style="gap:8px">${tile('חזרה', 'back', 'home')}${tile('מפות', 'download', 'maps')}${tile('אפליקציה אחרת', 'apps', 'elsewhere', '', 'ניווט אחר')}</div>`}`;
   }
   return `<div class="grow" style="position:relative;border-radius:var(--r);overflow:hidden;background:var(--panel)"><div class="map" data-map="full"></div><div class="side">${side}</div><div style="position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:12px">${compass()}${drive.following ? '' : only('חזרה למיקום שלי', 'position', 'center', '', 'solid')}</div>${drive.live ? '' : `<span class="tag muted" style="position:absolute;bottom:12px;left:12px">${icon('position')}אין קליטת GPS</span>`}</div>`;
 }
 
+/** What is installed, and how to renew it: the maps from the network or from a file, and the launcher itself. */
 function mapsScreen() {
-  const s = roads.state, installed = (name, i, date) => `<div class="card grow" style="flex-direction:row;align-items:center"><span class="accent">${icon(i, 44)}</span><div><div>${name}</div><div class="muted">מתאריך ${date}</div></div></div>`;
-  return `<div class="row">${btn('חזרה', 'back', 'open', '', 'nav')}<span class="big grow">מפות</span><span class="muted" dir="ltr">© OpenStreetMap contributors</span></div>
-<div class="row">${installed('תצוגת המפה', 'map', roads.picture)}${installed('חישוב מסלול וחיפוש', 'route', roads.nav)}</div>
-${s === 'load' ? `<div class="card"><div class="row"><span class="accent">${icon('download')}</span><span class="grow" id="percent">${roads.percent}%. הקיימת ממשיכה לעבוד.</span>${btn('ביטול', 'close', 'map-cancel', 'in')}</div><div class="bar"><i id="percentbar" style="width:${roads.percent}%"></i></div></div>` : s === 'done' || s === 'current' ? `<div class="card" style="flex-direction:row"><span class="accent">${icon('done')}</span>${s === 'done' ? 'המפה הותקנה' : 'המפה מעודכנת'}</div>` : ''}
-<div class="row grow" style="align-items:stretch"><div class="card grow"><span class="big">עדכון דרך הרשת</span><span class="muted">צריך Wi-Fi או שיתוף מהטלפון. שום דבר לא יורד לפני שתאשר.</span>${s === 'offer' ? `<span>יש מפה מתאריך 20.1.2027, 237 מ"ב</span>${btn('הורדה', 'download', 'map-load', 'primary wide')}` : btn(s === 'check' ? 'בודק…' : 'בדוק עדכון', 'refresh', 'map-check', 'primary wide')}</div>
-<div class="card grow"><span class="big">עדכון מקובץ</span><span class="muted">העתק את קובצי המפה לכונן USB וחבר אותו</span><div class="row">${btn('חפש בכוננים', 'drive', 'map-look', 'in grow')}</div>${ui.map === 'looked' ? (usb ? ['israel.pmtiles 193', 'israel.nav 43'].map(f => { const [name, size] = f.split(' '); return `<div class="row"><div class="grow"><div dir="ltr" style="text-align:right">${name}</div><div class="muted" dir="ltr" style="text-align:right">${size} MB</div></div>${btn('התקנה', 'done', 'map-load', 'in')}</div>`; }).join('') : '<span class="muted">לא נמצאו קובצי מפה. חבר כונן בכפתור שמתחת למסך.</span>') : ''}</div></div>`;
+  const s = roads.state, needs = '<span class="muted">צריך Wi-Fi או שיתוף מהטלפון</span>', way = (name, inner) => `<div class="card way"><span class="big">${name}</span>${inner}</div>`;
+  const news = (name, text, more = '') => `<div class="card" style="gap:12px;padding:12px 18px;flex:none"><div class="row"><span class="accent">${icon(name)}</span><span class="grow">${text}</span>${more}</div>${name === 'download' ? progress(roads.percent / 100).replace('<i', '<i data-percentbar') : ''}</div>`;
+  const installed = (name, i, date) => `<div class="row"><span class="${roads.map ? 'accent' : 'muted'}">${icon(i, 40)}</span><div><div>${name}</div><div class="muted">${roads.map ? `מתאריך ${date}` : 'לא מותקן'}</div></div></div>`;
+  const files = [['israel.pmtiles', 193], ['israel.nav', 47]].map(([name, size]) => `<div class="row"><div class="grow"><div dir="ltr" class="one" style="text-align:right">${name}</div><div class="muted" dir="ltr" style="text-align:right">${size} MB</div></div>${btn('התקנה', 'done', 'map-load', 'primary')}</div>`).join('');
+  return `<div class="row">${btn('חזרה', 'back', 'maps-back')}<span class="big grow">מפות ועדכונים</span><span class="muted" dir="ltr">© OpenStreetMap contributors</span></div>
+${s === 'load' ? news('download', `המפות: <span data-percent>${roads.percent}%</span>. אפשר להמשיך להשתמש במסך.`, btn('ביטול', 'close', 'map-cancel', 'in')) : s === 'done' ? news('done', 'המפה הותקנה') : s === 'current' ? news('done', 'המפות מעודכנות') : ''}${roads.app === 'current' ? news('done', 'האפליקציה מעודכנת') : ''}
+<div class="row grow" style="align-items:stretch;min-height:0">${way('מפות מהרשת', `${installed('תצוגת המפה', 'map', roads.picture)}${installed('מסלולים וחיפוש', 'route', roads.nav)}${needs}${s === 'load' ? '' : s === 'check' ? busy('בודק…') : !roads.map ? btn('הורדת המפות', 'download', 'map-fetch', 'primary wide') : s === 'offer' ? `<span>יש מפה מתאריך ${NEWER}, 240 מ"ב</span>${btn('הורדה', 'download', 'map-load', 'primary wide')}` : btn('בדוק עדכון', 'refresh', 'map-check', 'primary wide')}`)}
+${way('מפות מקובץ', `<span class="muted">העתק את קובצי המפה לכונן USB וחבר אותו</span>${btn('חפש בכוננים', 'drive', 'map-look', 'in wide')}${btn('בחר קובץ', 'folder', 'elsewhere', 'in wide', 'בחירת קובץ')}${ui.looked ? usb ? `<div class="scroll files">${files}</div>` : '<span class="muted">לא נמצאו קובצי מפה. חבר כונן בכפתור שמתחת למסך.</span>' : ''}`)}
+${way('האפליקציה', `<span>גרסה 0.11</span>${needs}${roads.app === 'check' ? busy('בודק…') : btn('בדוק עדכון', 'refresh', 'app-check', 'primary wide')}`)}</div>`;
 }
 
 function musicScreen() {
@@ -382,24 +593,28 @@ function watch(passed) {
 }
 
 let photo = null, spoken = null, before = 'home';
+const backdrop = () => { const l = settings.look, image = l.background === 'photo' ? photo : l.background === 'plain' ? null : picture(l.background, dark(), hues(), 1280); return image ? `<div class="backdrop photo" style="background-image:url(${image})"></div>` : ''; };
 const hues = () => { const c = colours(dark(), settings.look.accent, 1, settings.look.shell); return { bg: c['--bg'], accent: c['--accent'], text: c['--text'] }; };
 function paint() {
-  const l = settings.look, over = (page === 'home' || page === 'edit') && l.background !== 'plain', vars = colours(dark(), l.accent, over ? l.opacity / 100 : 1, l.shell), [, big, small] = CORNERS[l.corners];
+  const l = settings.look, over = page === 'home' && l.background !== 'plain', vars = colours(dark(), l.accent, over ? l.opacity / 100 : 1, l.shell), [, big, small] = CORNERS[l.corners];
   for (const [k, v] of Object.entries({ ...vars, '--r': big + 'px', '--rs': small + 'px', '--frame': { NONE: '0px solid', LINE: '2px solid color-mix(in srgb,var(--muted) 45%,transparent)', ACCENT: '2px solid var(--accent)' }[l.frame] })) unit.style.setProperty(k, v);
   if (before === 'video' && page !== 'video' && !page.startsWith('video')) leaveVideo();
   if (page === 'video') { film.small = false; if (film.i < 0) page = 'media'; }
   before = page;
   const focus = document.activeElement?.id, caret = document.activeElement?.selectionStart;
-  const scrolls = [...unit.querySelectorAll('.scroll')].map(e => e.scrollTop), same = unit.dataset.page === page + sheet;
-  const back = !over ? '' : l.background === 'photo' ? (photo ? `<div class="backdrop photo" style="background-image:url(${photo})"></div>` : '') : `<div class="backdrop photo" style="background-image:url(${picture(l.background, dark(), hues(), 1280)})"></div>`;
+  const scrolls = [...unit.querySelectorAll('.scroll')].map(e => e.scrollTop), here = page + (page === 'edit' ? ui.part : ''), same = unit.dataset.page === here;
+  drive.turns = settings.turns;
   const bar = callBar();
   drive.element.remove();
   drive.car.remove();
-  unit.innerHTML = page === 'video' ? `${SCREENS.video()}${bar && `<div class="screen" style="position:absolute;inset:12px;height:auto;pointer-events:none">${bar}</div>`}` : `${back}<div class="screen">${page === 'home' ? '' : bar}${SCREENS[page]()}${page === 'home' ? bar : ''}</div>${film.small && film.i >= 0 && page !== 'edit' && page !== 'shortcuts' ? smallWindow() : ''}`;
+  unit.innerHTML = page === 'video' ? `${SCREENS.video()}${bar && `<div class="screen" style="position:absolute;inset:12px;height:auto;pointer-events:none">${bar}</div>`}` : `${over ? backdrop() : ''}<div class="screen">${page === 'home' ? '' : bar}${SCREENS[page]()}${page === 'home' ? bar : ''}</div>${film.small && film.i >= 0 && page !== 'edit' ? smallWindow() : ''}`;
   unit.classList.toggle('film', page === 'video');
   drawFilm();
-  unit.dataset.page = page + sheet;
+  unit.dataset.page = here;
   if (same) unit.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = scrolls[i] ?? 0; });
+  // The chosen panel opens in the list, wherever it was touched.
+  const open = page === 'edit' && $('.shown.on'), list = open && open.parentElement;
+  if (open) list.scrollTop = Math.min(open.offsetTop - 14, Math.max(list.scrollTop, open.offsetTop + open.offsetHeight + 14 - list.clientHeight));
   const slot = $('[data-map]', unit);
   drive.slot = null;
   if (slot) drive.into(slot, slot.dataset.map === 'full');
@@ -410,51 +625,43 @@ function paint() {
 }
 
 function paintOutside() {
-  put(outside, [['cruise', drive.moving ? 'עצירת הנסיעה' : 'התחלת נסיעה', drive.moving ? 'pause' : 'play', drive.moving], ['fast', 'נסיעה מואצת', 'step_forward', drive.fast], ['ring', 'שיחה נכנסת', 'call_in', false], ['usb', usb ? 'ניתוק כונן USB' : 'חיבור כונן USB', 'drive', usb], ['gps', drive.gps ? 'ניתוק GPS' : 'חיבור GPS', 'position', !drive.gps], ['full', 'מסך מלא', 'size', false], ['again', 'איפוס ההדגמה', 'reset', false]]
+  put(outside, [['cruise', drive.moving ? 'עצירת הנסיעה' : 'התחלת נסיעה', drive.moving ? 'pause' : 'play', drive.moving], ['fast', 'נסיעה מואצת', 'step_forward', drive.fast], ['ring', 'שיחה נכנסת', 'call_in', false], ['usb', usb ? 'ניתוק כונן USB' : 'חיבור כונן USB', 'drive', usb], ['gps', drive.gps ? 'ניתוק GPS' : 'חיבור GPS', 'position', !drive.gps], ['map-switch', roads.map ? 'הסרת המפה' : 'התקנת המפה', 'map', !roads.map], ['full', 'מסך מלא', 'size', false], ['again', 'איפוס ההדגמה', 'reset', false]]
     .map(([act, name, i, on]) => `<button data-do="${act}" class="${on ? 'on' : ''}">${icon(i)}${name}</button>`).join(''));
 }
 
-const DATE = new Intl.DateTimeFormat('he', { weekday: 'long', day: 'numeric', month: 'long' });
 function tick() {
-  const t = new Date();
+  const t = new Date(), text = t.toTimeString().slice(0, 5);
   for (const c of unit.querySelectorAll('.clock')) {
-    const s = t.getSeconds() + t.getMilliseconds() / 1000, date = DATE.format(t).replace('יום ', '');
+    const s = t.getSeconds() + t.getMilliseconds() / 1000, line = $('.seconds i', c);
+    for (const b of c.querySelectorAll('[data-time]')) b.textContent = b.dataset.time ? text.split(':')[b.dataset.time] : text;
     if ($('.hour', c)) {
       const m = t.getMinutes() + s / 60;
       for (const [hand, angle] of [['.hour', (t.getHours() % 12 + m / 60) * 30], ['.minute', m * 6], ['.second', s * 6]]) $(hand, c).setAttribute('transform', `rotate(${angle})`);
-      $('.date', c).textContent = date;
       continue;
     }
-    if ($('.seconds', c)) {
-      $('.seconds i', c).style.width = `calc(14px + (100% - 14px) * ${s / 60})`;
-      $('b', c).style.fontSize = Math.min(c.clientWidth * 0.34, c.clientHeight * 0.48) + 'px';
-      $('b', c).textContent = t.toTimeString().slice(0, 5);
-      $('span', c).textContent = date;
-      continue;
-    }
+    if (line) line.style.width = `calc(var(--high) + (100% - var(--high)) * ${s / 60})`;
+    if (!$('.arc', c)) continue;
     const a = s * 6, even = t.getMinutes() % 2 === 0, point = d => [50 + 46 * Math.sin(d * Math.PI / 180), 50 - 46 * Math.cos(d * Math.PI / 180)];
     const from = even ? 0 : a, to = even ? a : 359.99, [x1, y1] = point(from), [x2, y2] = point(to);
     $('.arc', c).setAttribute('d', `M${x1},${y1}A46,46 0 ${to - from > 180 ? 1 : 0} 1 ${x2},${y2}`);
     const [x, y] = point(a);
     $('.dot', c).setAttribute('cx', x);
     $('.dot', c).setAttribute('cy', y);
-    const b = $('b', c);
-    b.style.fontSize = Math.min(c.clientWidth, c.clientHeight) * 0.3 + 'px';
-    b.textContent = t.toTimeString().slice(0, 5);
-    $('span', c).textContent = date;
   }
   for (const g of unit.querySelectorAll('.gauge')) {
     const v = Math.round(drive.shown);
     $('b', g).textContent = drive.live ? v : '–';
-    $('span', g).textContent = drive.live ? 'קמ"ש' : 'אין GPS';
-    $('.arc', g).setAttribute('stroke-dasharray', `${drive.live ? Math.min(100, v / 1.4) : 0} 200`);
-    $('.arc', g).style.opacity = drive.live && v ? 1 : 0;
+    const unit_ = $('span', g), arc = $('.arc', g);
+    if (unit_) unit_.textContent = drive.live ? 'קמ"ש' : 'אין GPS';
+    if (!arc) continue;
+    arc.setAttribute('stroke-dasharray', `${drive.live ? Math.min(100, v / 1.6) : 0} 200`);
+    arc.style.opacity = drive.live && v ? 1 : 0;
   }
   const needle = $('#needle');
   if (needle) needle.style.transform = `rotate(${drive.turns ? -drive.bearing : 0}deg)`;
 }
 
-let wasDriving = false, last = Date.now();
+let wasDriving = false, last = Date.now(), minute = new Date().getMinutes();
 setInterval(() => {
   tick();
   const time = Date.now(), passed = (time - last) / 1000;
@@ -472,9 +679,11 @@ setInterval(() => {
   watch(passed);
   const talk = $('#calltime');
   if (talk && call?.since) talk.textContent = minutes((time - call.since) / 1000);
+  // The date changes at midnight, and the Hebrew one at sunset.
+  if (new Date().getMinutes() !== minute) { minute = new Date().getMinutes(); if (page === 'home' || page === 'edit') paint(); }
   if (driving() !== wasDriving) {
     wasDriving = driving();
-    if (wasDriving && (page === 'edit' || page === 'shortcuts')) { page = 'home'; sheet = null; toast('הנסיעה התחילה. השינויים נשמרו.'); }
+    if (wasDriving && page === 'edit') { page = 'home'; toast('הנסיעה התחילה. השינויים נשמרו.'); }
     film.sheet = null;
     if (page !== 'nav' || drive.nav.stage === 'IDLE') paint();
   }
@@ -489,7 +698,27 @@ function toast(text) {
 
 // ---- What a touch does
 
-function change(next) { history.push(structuredClone(settings)); Object.assign(settings, next); save(); paint(); }
+function change(next) {
+  ui.message = null;
+  if (written({ ...settings, ...next }) === written(settings)) return;
+  history.push(structuredClone(settings));
+  Object.assign(settings, next);
+  save();
+  paint();
+}
+const arrange = (layout, refusal = NO_ROOM) => { if (layout) change({ layout }); else ui.message = refusal; };
+/** The volume that came up in the place of the buttons goes away when it is left alone. */
+function stay() { clearTimeout(ui.leaving); if (ui.loud) ui.leaving = setTimeout(() => { ui.loud = false; if (page === 'home') paint(); }, 4000); }
+function bring(date) {
+  roads.state = 'load'; roads.percent = 0;
+  clearInterval(roads.timer);
+  roads.timer = setInterval(() => {
+    roads.percent += 4;
+    if (roads.percent >= 100) { clearInterval(roads.timer); Object.assign(roads, { state: 'done', map: true, picture: date, nav: date }); return paint(); }
+    for (const e of unit.querySelectorAll('[data-percent]')) e.textContent = roads.percent + '%';
+    for (const e of unit.querySelectorAll('[data-percentbar]')) e.style.width = roads.percent + '%';
+  }, 160);
+}
 function skip(by, ended) {
   if (!player.list.length) return;
   if (ended && player.repeat === 'one') { player.at = 0; return; }
@@ -507,33 +736,38 @@ function hang() { if (!call) return; clearTimeout(call.timer); data.log.unshift(
 
 const DO = {
   go(id) { if (id === 'media' && ui.kind === 'audio') { ui.kind = 'video'; ui.mediaTab = 'progress'; ui.inside = null; }
+    if (APPS[id]) return DO.elsewhere(APPS[id][0]);
     if (id === 'edit' && driving()) return toast('אפשר לעצב רק כשהרכב עומד');
+    if (id === 'edit') Object.assign(ui, { part: 'panels', chosen: null, message: null });
     if (id === 'phone') ui.tab = data.favourites.length ? 'fav' : 'dial';
-    history = []; sheet = null; page = id;
+    history = []; page = id;
   },
-  open(id) { page = id; sheet = null; }, home() { page = 'home'; ui.contact = ui.station = null; }, finish() { page = 'home'; sheet = null; },
-  elsewhere(name) { toast(`ברכב נפתחת כאן: ${name}`); }, turns() { drive.turns = settings.turns = !settings.turns; save(); }, center() { drive.following = true; },
-  sheet(id) { sheet = sheet === id ? null : id; }, undo() { settings = history.pop(); save(); }, reset() { change({ ...DEFAULTS(), look: settings.look }); },
-  hide(id) { change({ layout: settings.layout.filter(p => p.id !== id) }); },
-  show(id) { const wanted = DEFAULTS().layout.find(p => p.id === id) ?? place(id, 9, 3, ...SMALLEST[id]); const layout = add(settings.layout, wanted); if (layout) change({ layout }); else toast('אין מקום פנוי. הקטן או הסתר פנל אחר.'); },
-  'look-part'(id) { ui.look = id; }, set(id) { change({ look: setOf(id) }); },
-  look(value, e) { change({ look: { ...settings.look, [e.dataset.key]: value } }); },
-  shortcut(id) { const on = settings.shortcuts.includes(id); if (on && settings.shortcuts.length === 1) return; change({ shortcuts: on ? settings.shortcuts.filter(s => s !== id) : [...settings.shortcuts, id] }); },
+  open(id) { page = id; }, home() { page = 'home'; ui.contact = ui.station = null; ui.app = ''; ui.tools = false; },
+  elsewhere(name) { toast(`רק ברכב עצמו: ${name}`); }, turns() { settings.turns = !settings.turns; save(); }, center() { drive.following = true; },
+  undo() { settings = history.pop(); ui.message = null; save(); }, reset() { change(DEFAULTS()); },
+  part(id) { ui.part = id; }, choose(id) { ui.chosen = id || null; if (id) ui.part = 'panels'; },
+  hide(id) { if (ui.chosen === id) ui.chosen = null; arrange(settings.layout.filter(p => p.id !== id)); },
+  show(id) { ui.chosen = id; arrange(insert(settings.layout, DEFAULTS().layout.find(p => p.id === id) ?? place(id, 0, 0, ...SMALLEST[id])), FULL); },
+  /** At the edge of the screen a panel grows to the other side. */
+  grow(by, e) {
+    const p = settings.layout.find(x => x.id === ui.chosen), wanted = { ...p, [e.dataset.key]: p[e.dataset.key] + +by };
+    if (wanted.width < 1 || wanted.height < 1 || wanted.width > COLUMNS || wanted.height > ROWS) return;
+    arrange(resize(settings.layout, { ...wanted, column: Math.min(wanted.column, COLUMNS - wanted.width), row: Math.min(wanted.row, ROWS - wanted.height) }));
+  },
+  display(value) { change({ display: value }); }, date(value, e) { const k = e.dataset.key; change({ date: { ...settings.date, [k]: k === 'kind' ? value : value === 'true' } }); }, turning() { change({ turns: !settings.turns }); },
+  set(id) { change({ look: setOf(id) }); }, look(value, e) { change({ look: { ...settings.look, [e.dataset.key]: value } }); },
+  shortcut(id) { if (id !== 'edit') change({ shortcuts: settings.shortcuts.includes(id) ? settings.shortcuts.filter(s => s !== id) : [...settings.shortcuts, id] }); },
+  volume(by) { volume.level = clamp(volume.level + +by, 0, volume.max); volume.muted = false; stay(); }, silence() { volume.muted = !volume.muted; stay(); }, loud() { ui.loud = true; stay(); },
+  tools() { ui.tools = !ui.tools; }, 'app-clear'() { ui.app = ''; },
   plan(i) { ui.where = ''; ui.quick = null; drive.plan(drive.places[i]); }, 'nav-go'() { drive.go(); }, 'nav-stop'() { drive.stop(); }, quick(k) { ui.quick = ui.quick === k ? null : k; ui.where = ''; }, 'where-clear'() { ui.where = ''; },
   keep(which) { drive.nav[which] = drive.nav[which] === drive.nav.target ? null : drive.nav.target; }, sound() { drive.nav.sound = !drive.nav.sound; if (drive.nav.sound) drive.say(drive.nav.progress?.step.text ?? ''); },
-  'map-check'() { if (roads.state === 'check') return; const current = roads.state === 'done' || roads.picture.endsWith('2027'); roads.state = 'check'; setTimeout(() => { roads.state = current ? 'current' : 'offer'; paint(); }, 900); },
-  'map-load'() {
-    const online = roads.state === 'offer';
-    roads.state = 'load'; roads.percent = 0;
-    clearInterval(roads.timer);
-    roads.timer = setInterval(() => {
-      roads.percent += 4;
-      if (roads.percent >= 100) { clearInterval(roads.timer); roads.state = 'done'; if (online) roads.picture = roads.nav = '20.1.2027'; if (page === 'maps') paint(); return; }
-      const t = $('#percent'), b = $('#percentbar');
-      if (t) { t.textContent = `${roads.percent}%. הקיימת ממשיכה לעבוד.`; b.style.width = roads.percent + '%'; }
-    }, 160);
-  },
-  'map-cancel'() { clearInterval(roads.timer); roads.state = 'idle'; }, 'map-look'() { ui.map = 'looked'; },
+  maps() { ui.from = page; ui.looked = false; page = 'maps'; }, 'maps-back'() { page = ui.from; if (['done', 'current'].includes(roads.state)) roads.state = 'idle'; if (roads.app === 'current') roads.app = 'idle'; },
+  'map-check'() { roads.state = 'check'; roads.timer = setTimeout(() => { roads.state = roads.picture === NEWER ? 'current' : 'offer'; paint(); }, 900); },
+  /** Where nothing is installed yet, one touch looks for the maps and brings them. */
+  'map-fetch'() { roads.state = 'check'; roads.timer = setTimeout(() => { bring(NEWER); paint(); }, 900); },
+  'map-load'() { if (!['check', 'load'].includes(roads.state)) bring(roads.state === 'offer' ? NEWER : roads.picture); }, 'map-cancel'() { clearTimeout(roads.timer); roads.state = 'idle'; }, 'map-look'() { ui.looked = true; },
+  'map-switch'() { DO['map-cancel'](); roads.map = !roads.map; if (!roads.map && drive.nav.stage !== 'IDLE') drive.stop(); },
+  'app-check'() { roads.app = 'check'; setTimeout(() => { roads.app = 'current'; paint(); }, 900); },
   'music-tab'(id) { ui.music = id; ui.inside = null; }, 'music-in'(name) { ui.inside = name; },
   song(i) { const s = SONGS[i], key = { folders: 'folder', albums: 'album', artists: 'artist' }[ui.music]; start(s, songs().filter(x => !key || x[key] === s[key])); },
   toggle() { player.playing = !player.playing; if (player.playing) radio.on = film.playing = false; }, next() { skip(1); }, previous() { skip(-1); }, shuffle() { player.shuffle = !player.shuffle; }, repeat() { player.repeat = { off: 'all', all: 'one', one: 'off' }[player.repeat]; },
@@ -556,7 +790,7 @@ const DO = {
   cruise() { if (drive.nav.stage === 'READY') drive.go(); else drive.cruise(!drive.moving); }, fast() { drive.fast = !drive.fast; }, ring() { if (!call) { call = { number: '0550000102', in: true }; call.timer = setTimeout(() => { if (call && !call.since) { hang(); paint(); } }, 20000); } },
   usb() { usb = !usb; if (!usb && shownFilm()?.drive === 'כונן USB') { closeVideo(); toast('הכונן לא מחובר. המקום בסרטון נשמר.'); } if (!usb && now()?.drive === 'כונן USB') { player.playing = false; toast('הכונן לא מחובר'); } }, gps() { drive.signal(!drive.gps); },
   full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
-  again() { settings = DEFAULTS(); data = DATA(); history = []; sheet = null; page = 'home'; call = null; usb = false; radio.on = false; radio.mhz = 91.1; player.list = []; player.i = -1; player.playing = false; ui.contact = ui.station = null; ui.mediaFind = ui.inside = null; ui.mediaTab = 'progress'; ui.look = 'sets'; closeVideo(); Object.assign(film, { x: 0, y: 0, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'window' }); drive.turns = true; drive.signal(true); drive.fast = false; drive.stop(); drive.nav.home = drive.nav.work = null; drive.nav.recent = []; roads.state = 'idle'; roads.picture = '21.12.2026'; roads.nav = '22.12.2026'; save(); },
+  again() { settings = DEFAULTS(); data = DATA(); history = []; page = 'home'; DO['map-cancel'](); call = null; usb = false; radio.on = false; radio.mhz = 91.1; player.list = []; player.i = -1; player.playing = false; ui.contact = ui.station = null; ui.mediaFind = ui.inside = null; ui.mediaTab = 'progress'; ui.chosen = ui.message = null; ui.loud = ui.tools = ui.looked = false; ui.app = ''; Object.assign(volume, { level: 14, muted: false }); closeVideo(); Object.assign(film, { x: 0, y: 0, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'window' }); drive.signal(true); drive.fast = false; drive.stop(); drive.nav.home = drive.nav.work = null; drive.nav.recent = []; Object.assign(roads, { map: true, app: 'idle', picture: '21.12.2026', nav: '21.12.2026' }); save(); },
 };
 
 document.addEventListener('click', event => {
@@ -579,13 +813,20 @@ unit.addEventListener('input', event => {
   if (e.id === 'seek') player.at = +e.value;
   if (e.id === 'vseek') { shownFilm().at = +e.value; film.controls = Date.now(); watch(0); }
   if (e.id === 'vvolume') { film.volume = +e.value; $('#vvolumetext').textContent = film.volume + '%'; }
+  if (e.id === 'volume') { volume.level = +e.value; volume.muted = false; stay(); }
+  if (e.id === 'app') { ui.app = e.value; paint(); }
   if (e.id === 'mfind') { ui.mediaFind = e.value; paint(); }
-  if (e.id === 'opacity' || e.id === 'free') { const vars = colours(dark(), e.id === 'free' ? e.value : settings.look.accent, settings.look.background === 'plain' ? 1 : (e.id === 'opacity' ? e.value : settings.look.opacity) / 100, settings.look.shell); for (const [k, v] of Object.entries(vars)) unit.style.setProperty(k, v); }
+  if (e.id === 'opacity' || e.id === 'hue') {
+    // What changes under a moving finger is one step to undo, when it is let go.
+    const l = settings.look, seed = e.id === 'hue' ? ofHue(+e.value) : l.accent, seen = l.background === 'plain' ? 1 : (e.id === 'opacity' ? e.value : l.opacity) / 100;
+    for (const [where, opacity] of [[unit, 1], [$('.mini'), seen]]) for (const [k, v] of Object.entries(colours(dark(), seed, opacity, l.shell))) where.style.setProperty(k, v);
+  }
 });
 unit.addEventListener('change', event => {
   const e = event.target;
   if (e.id === 'opacity') change({ look: { ...settings.look, opacity: +e.value } });
-  if (e.id === 'free') change({ look: { ...settings.look, accent: e.value } });
+  if (e.id === 'hue') change({ look: { ...settings.look, accent: ofHue(+e.value) } });
+  if (e.id === 'volume') paint();
   if (e.id === 'photo' && e.files[0]) { if (photo) URL.revokeObjectURL(photo); photo = URL.createObjectURL(e.files[0]); change({ look: { ...settings.look, background: 'photo' } }); }
 });
 unit.addEventListener('keydown', event => {
@@ -599,42 +840,57 @@ unit.addEventListener('keydown', event => {
 
 let held = false;
 unit.addEventListener('pointerdown', event => {
-  const e = event.target.closest('.panel');
+  const e = event.target.closest('.panel'), again = event.target.closest('[data-again]');
   if (event.target.closest('.small-film')) return dragFilm(event);
-  if (page === 'home' && e && !event.target.closest('[data-map]')) {
+  if (again) return repeat(again);
+  if (page === 'home' && e) {
     const { clientX: x, clientY: y } = event;
     const timer = setTimeout(() => { held = true; DO.go('edit'); paint(); setTimeout(() => { held = false; }, 400); }, 700);
     const cancel = m => { if (m.type !== 'pointermove' || Math.hypot(m.clientX - x, m.clientY - y) > 12) { clearTimeout(timer); for (const t of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(t, cancel); } };
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, cancel);
     return;
   }
-  if (page !== 'edit' || !e || event.target.closest('.hide')) return;
-  event.preventDefault();
-  const sizing = !!event.target.closest('.size'), from = settings.layout.find(p => p.id === e.dataset.panel), grid = $('#grid'), w = step()[0], h = (608 + 12) / ROWS;
-  const target = document.createElement('div');
-  let next = null;
-  e.classList.add('lift');
+  const hold = page === 'edit' && event.target.closest('.hold,.corner');
+  if (hold) dragPanel(event, hold.matches('.corner'), hold.matches('.corner') ? ui.chosen : hold.dataset.panel);
+});
+
+/** One touch is one step, and a finger that stays goes on. */
+function repeat(button) {
+  let going;
+  const { key: k, arg } = button.dataset, begin = setTimeout(() => { held = true; going = setInterval(() => { DO.grow(arg, { dataset: { key: k } }); paint(); }, 90); }, 500);
+  const end = () => { clearTimeout(begin); clearInterval(going); for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, end); if (going) setTimeout(() => { held = false; }, 50); };
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, end);
+}
+
+function dragPanel(event, sizing, id) {
+  const from = settings.layout.find(p => p.id === id), { x, y } = spot(from, REDUCED), target = document.createElement('div'), lifted = sizing ? [] : unit.querySelectorAll(`[data-panel=${id}]`);
+  let next = null, far = false;
   const drag = m => {
     const dx = (m.clientX - event.clientX) / scale, dy = (m.clientY - event.clientY) / scale;
-    if (sizing) { e.style.width = Math.max(120, from.width * w - 12 - dx) + 'px'; e.style.height = Math.max(80, from.height * h - 12 + dy) + 'px'; } else e.style.transform = `translate(${dx}px,${dy}px)`;
-    const cols = Math.round(-dx / w), rows = Math.round(dy / h), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const wanted = sizing ? { ...from, width: clamp(from.width + cols, SMALLEST[from.id][0], COLUMNS - from.column), height: clamp(from.height + rows, SMALLEST[from.id][1], ROWS - from.row) }
-      : { ...from, column: clamp(from.column + cols, 0, COLUMNS - from.width), row: clamp(from.row + rows, 0, ROWS - from.height) };
+    if (!far && Math.hypot(dx, dy) < 6) return;
+    far = true;
+    for (const e of lifted) { e.classList.add('lift'); e.style.transform = `translate(${dx}px,${dy}px)`; }
+    const cols = Math.round(-dx / x), rows = Math.round(dy / y);
+    const wanted = sizing ? { ...from, width: clamp(from.width + cols, 1, COLUMNS - from.column), height: clamp(from.height + rows, 1, ROWS - from.row) } : { ...from, column: clamp(from.column + cols, 0, COLUMNS - from.width), row: clamp(from.row + rows, 0, ROWS - from.height) };
     next = (sizing ? resize : move)(settings.layout, wanted);
     target.className = 'target' + (next ? '' : ' no');
-    target.style.cssText = box(wanted, 608);
-    if (!target.isConnected) grid.append(target);
-    $('#hint').textContent = next ? 'גרור פנל להזזה. גרור את הפינה לשינוי גודל.' : 'אין שם מקום. הקטן או הזז קודם פנל אחר.';
+    target.style.cssText = `${css(spot(next?.find(p => p.id === id) ?? wanted, REDUCED))};--s:${REDUCED * SCALES[settings.display]}`;
+    if (!target.isConnected) $('#grid').append(target);
+    $('#hint').textContent = next ? HELP : NO_ROOM;
   };
   const drop = m => {
     for (const [t, f] of [['pointermove', drag], ['pointerup', drop], ['pointercancel', drop]]) removeEventListener(t, f);
-    const same = !next || JSON.stringify(next.find(p => p.id === from.id)) === JSON.stringify(from);
-    if (m.type === 'pointerup' && !same) change({ layout: next }); else paint();
+    if (!far) return;
+    held = true;
+    setTimeout(() => { held = false; }, 50);
+    DO.choose(id);
+    if (m.type === 'pointerup') arrange(next);
+    paint();
   };
   addEventListener('pointermove', drag);
   addEventListener('pointerup', drop);
   addEventListener('pointercancel', drop);
-});
+}
 
 let scale = 1;
 function fit() { scale = Math.min(stage.clientWidth / 1280, stage.clientHeight / 720); unit.style.transform = `translate(-50%,-50%) scale(${scale})`; }
@@ -650,6 +906,8 @@ async function show() {
   const look = Object.fromEntries(['mode', 'background', 'shell', 'corners', 'frame', 'clock'].filter(k => asked.has(k)).map(k => [k, asked.get(k)]));
   Object.assign(settings.look, look);
   if (asked.has('accent')) settings.look.accent = '#' + asked.get('accent').replace(/[^0-9a-f]/gi, '').padEnd(6, '0').slice(0, 6);
+  if (SCALES[asked.get('display')]) settings.display = asked.get('display');
+  if (['HEBREW', 'BOTH'].includes(asked.get('date'))) settings.date.kind = asked.get('date');
   const want = asked.get('show');
   if (bare) { usb = true; start(SONGS[3], SONGS.slice(3, 6)); player.at = 96; }
   if (want === 'nav' || want === 'drive') {
@@ -659,7 +917,8 @@ async function show() {
     if (bare) { drive.walked = 640; drive.speed = 52; drive.still = true; }
     page = want === 'nav' ? 'nav' : 'home';
     if (bare) { await new Promise(r => setTimeout(r, 1500)); drive.camera(); }
-  } else if (want === 'look') { page = 'edit'; sheet = 'look'; } else if (SCREENS[want]) DO.go(want);
+  } else if (want === 'look') { DO.go('edit'); ui.part = 'sets'; } else if (SCREENS[want]) DO.go(want);
+  if (TABS[asked.get('tab')]) ui.part = asked.get('tab');
   if (want === 'media' && bare) ui.mediaTab = 'all';
   if (want === 'video' || want === 'window') {
     usb = true;
@@ -672,4 +931,4 @@ async function show() {
   paint();
 }
 // For the site's own test page and for the curious.
-window.demo = { drive, film, get page() { return page; }, get settings() { return settings; } };
+window.demo = { drive, film, roads, ui, volume, get page() { return page; }, get settings() { return settings; } };

@@ -99,22 +99,43 @@ if (road) {
   lay();
 }
 
-// ---- Map files
-const box = $('#files');
-if (box) {
-  const NAMES = { 'israel.pmtiles': 'תצוגת המפה', 'israel.nav': 'חישוב מסלול וחיפוש' };
+// ---- The film: one large button until it plays, and links that open it at a place in it.
+const film = $('#film');
+if (film) {
+  const video = film.querySelector('video'), start = film.querySelector('button');
+  const play = at => {
+    if (at != null) video.currentTime = at;
+    video.play().catch(() => {});
+  };
+  video.controls = false;
+  start.hidden = false;
+  start.addEventListener('click', () => play());
+  video.addEventListener('play', () => { start.hidden = true; video.controls = true; });
+  video.addEventListener('error', () => { start.hidden = false; start.querySelector('span').textContent = 'הסרטון לא נטען. ייתכן שהסינון באינטרנט חוסם אותו.'; });
+  for (const link of document.querySelectorAll('[data-film]')) link.addEventListener('click', () => play(+link.dataset.film));
+}
+
+// ---- The files to download: the app, and the maps
+const size = file => `${Math.round(file.size / 1e6)} מ"ב`;
+const card = (file, name, about) => {
+  const a = document.createElement('a');
+  a.href = file.url;
+  a.innerHTML = '<svg viewBox="0 0 24 24" data-icon="download"></svg><span><b></b><small></small></span>';
+  a.querySelector('b').textContent = name;
+  a.querySelector('small').textContent = about;
+  return a;
+};
+async function list(box, address, cards) {
+  if (!box) return;
   try {
-    const { files } = await (await fetch('maps.json')).json();
-    box.replaceChildren(...files.map(file => {
-      const a = document.createElement('a');
-      a.href = file.url;
-      a.innerHTML = '<svg viewBox="0 0 24 24" data-icon="download"></svg><span><b></b><small></small></span>';
-      a.querySelector('b').textContent = NAMES[file.name] ?? file.name;
-      a.querySelector('small').textContent = `${Math.round(file.size / 1e6)} מ"ב, נתונים מתאריך ${file.date.split('-').reverse().map(Number).join('.')}`;
-      return a;
-    }));
+    const answer = await fetch(address);
+    if (!answer.ok) throw new Error(answer.status);
+    box.replaceChildren(...cards(await answer.json()));
     draw(box);
   } catch {
-    box.innerHTML = '<p>רשימת הקבצים לא נטענה. נסה לרענן את הדף.</p>';
+    box.innerHTML = '<p>הפרטים לא נטענו. נסה לרענן את הדף.</p>';
   }
 }
+list($('#app'), 'app.json', app => [card(app, 'הורדת האפליקציה', `גרסה ${app.version}, ${size(app)}`)]);
+const NAMES = { 'israel.pmtiles': 'תצוגת המפה', 'israel.nav': 'מסלולים וחיפוש' };
+list($('#files'), 'maps.json', maps => maps.files.map(file => card(file, NAMES[file.name] ?? file.name, `${size(file)}, ${file.date.split('-').reverse().map(Number).join('.')}`)));

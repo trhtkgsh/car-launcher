@@ -50,13 +50,36 @@ h2{font-size:clamp(28px,3.4vw,42px);line-height:1.18;margin:0 0 14px;font-weight
 .looks figure{width:80%;grid-area:1/1;align-self:start}
 .looks figure:last-child{justify-self:end;margin-top:27%}
 .looks.apart figure:last-child{margin-top:47%}
-.sets{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sets{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.sets :first-child:not(img){grid-column:1/-1}
 .sets .unit{padding:6px;border-radius:16px}.sets img{border-radius:10px}
 .end{text-align:center;padding-block:200px 90px}
 .end p{color:var(--muted);font-size:20px;margin:0 0 20px}
 .band{background:#131922;padding-block:70px;margin-bottom:70px}
 .band p,#about p{max-width:44em;color:var(--muted)}
-.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-block:24px}
+#about p{margin:0 0 14px}
+/* The film, in the unit of the first picture */
+.film{position:relative;scroll-margin-top:24px}
+.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:13px;background:#000}
+.film button{position:absolute;inset:10px;border:0;border-radius:13px;background:#0d1117b8;color:var(--text);font:500 19px Rubik,"Segoe UI",Arial,sans-serif;display:grid;place-content:center;justify-items:center;gap:16px;cursor:pointer}
+.film button[hidden]{display:none}
+.film button svg{width:96px;height:96px;padding:26px;border-radius:50%;background:var(--accent);color:var(--on)}
+.film button:hover svg{background:#ffbd55}
+.film button b{display:block;font-weight:400;color:var(--muted)}
+/* The files, beside what is done with them */
+.get{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:64px;margin-top:28px}
+.get h3{font-size:22px;font-weight:600;margin:38px 0 4px}
+.get p{margin:0}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-block:18px}
+#app a{background:var(--accent);color:var(--on);padding:22px 24px}
+#app a:hover{background:#ffbd55}
+#app svg,#app small{color:inherit}
+#app b{font-size:22px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:step;display:grid;gap:24px;align-content:start;color:var(--muted)}
+.steps li{counter-increment:step;position:relative;padding-inline-start:64px}
+.steps li::before{content:counter(step);position:absolute;inset-inline-start:0;top:2px;width:42px;height:42px;border-radius:50%;background:var(--track);color:var(--accent);display:grid;place-items:center;font-weight:600;font-size:20px}
+.steps b{display:block;color:var(--text);font-weight:600;font-size:20px}
+.band .try{margin:26px 64px 0}
 .files a{display:flex;align-items:center;gap:16px;background:var(--panel);border-radius:16px;padding:18px 20px;color:var(--text);text-decoration:none}
 .files a:hover{background:var(--track)}
 .files b{font-weight:500}
@@ -80,7 +103,9 @@ footer p{margin:0 0 8px}
 .stop,.stop.flip{grid-template-columns:minmax(0,1fr);gap:26px;padding-block:50px;padding-inline-start:64px}
 .stop>:first-child,.stop>:last-child,.stop.flip>:first-child,.stop.flip>:last-child{grid-column:1;grid-row:auto}
 .top nav{gap:18px}.top nav a[href^="#"]{display:none}
-.unit{padding:6px;border-radius:14px}.unit img{border-radius:9px}
+.unit{padding:6px;border-radius:14px}.unit img,.film video{border-radius:9px}
+.film button{inset:6px;border-radius:9px;font-size:16px;gap:10px}.film button svg{width:72px;height:72px;padding:20px}
+.get{grid-template-columns:1fr;gap:44px}
 #route .base{stroke-width:16}#route .done{stroke-width:6}
 #driver i,#driver span{scale:.62}
 .end{padding-top:110px}

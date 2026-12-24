@@ -1,15 +1,19 @@
-// The same rules as in the launcher: panels on a grid of 12 by 6, and colours that can always be read.
-export const COLUMNS = 12, ROWS = 6;
-export const SMALLEST = { map: [3, 3], clock: [3, 2], media: [3, 2], radio: [2, 2], phone: [3, 2], speed: [2, 2], shortcuts: [4, 1] };
+// The same rules as in the launcher: panels on a grid of 24 by 12, colours that can always be read, and the Hebrew calendar.
+export const COLUMNS = 24, ROWS = 12;
+/** What makes room for another panel by itself never gets smaller than this, or than it was. The owner may go down to one place. */
+export const SMALLEST = { map: [6, 6], clock: [6, 4], media: [6, 4], radio: [4, 4], phone: [4, 4], speed: [4, 4], shortcuts: [4, 2] };
 const inside = p => p.column >= 0 && p.row >= 0 && p.width > 0 && p.height > 0 && p.column + p.width <= COLUMNS && p.row + p.height <= ROWS;
 const covered = (a, b) => Math.max(0, Math.min(a.column + a.width, b.column + b.width) - Math.max(a.column, b.column)) * Math.max(0, Math.min(a.row + a.height, b.row + b.height) - Math.max(a.row, b.row));
 const area = p => p.width * p.height;
-const fits = (id, p) => p.width >= SMALLEST[id][0] && p.height >= SMALLEST[id][1];
+const least = p => [Math.min(SMALLEST[p.id][0], p.width), Math.min(SMALLEST[p.id][1], p.height)];
+const fits = (panel, at) => at.width >= least(panel)[0] && at.height >= least(panel)[1];
+export const valid = layout => layout.every(inside) && layout.every((a, i) => layout.every((b, j) => i === j || a.id !== b.id && !covered(a, b)));
 
-function* spots(id, largest) {
-  const [w, h] = SMALLEST[id];
-  for (let width = largest.width; width >= w; width--) for (let height = largest.height; height >= h; height--)
-    for (let row = 0; row <= ROWS - height; row++) for (let column = 0; column <= COLUMNS - width; column++) yield { id, column, row, width, height };
+/** Everywhere on the grid, in every size from the smallest to that of the panel. */
+function* spots(panel) {
+  const [w, h] = least(panel);
+  for (let width = panel.width; width >= w; width--) for (let height = panel.height; height >= h; height--)
+    for (let row = 0; row <= ROWS - height; row++) for (let column = 0; column <= COLUMNS - width; column++) yield { id: panel.id, column, row, width, height };
 }
 
 function settle(others, target) {
@@ -18,7 +22,7 @@ function settle(others, target) {
   for (const panel of others.filter(o => covered(o, target)).sort((a, b) => area(b) - area(a))) {
     const price = p => (area(panel) - area(p)) * 10 + p.row + p.column * 0.1;
     let best = null;
-    for (const p of spots(panel.id, panel)) if (!fixed.some(f => covered(f, p)) && (!best || price(p) < price(best))) best = p;
+    for (const p of spots(panel)) if ((!best || price(p) < price(best)) && !fixed.some(f => covered(f, p))) best = p;
     if (!best) return null;
     fixed.push(best);
     cost += price(best) + 1;
@@ -26,28 +30,41 @@ function settle(others, target) {
   return { cost, layout: fixed };
 }
 
+/** The panels in the way settle elsewhere or swap with it, whichever changes sizes least. Null when there is no room. */
 export function move(layout, target) {
   if (!inside(target)) return null;
   const before = layout.find(p => p.id === target.id), others = layout.filter(p => p.id !== target.id);
   const hit = others.filter(o => covered(o, target));
   if (!hit.length) return [...others, target];
   const other = hit.reduce((a, b) => covered(b, target) > covered(a, target) ? b : a);
-  const swap = fits(target.id, other) && fits(other.id, before)
+  const swap = fits(target, other) && fits(other, before)
     ? { cost: 20 * Math.abs(area(before) - area(other)) + 3, layout: [...others.filter(o => o !== other), { ...other, id: target.id }, { ...before, id: other.id }] } : null;
   return [settle(others, target), swap].filter(Boolean).sort((a, b) => a.cost - b.cost)[0]?.layout ?? null;
 }
 
 export function resize(layout, target) {
-  if (!inside(target) || !fits(target.id, target)) return null;
+  if (!inside(target)) return null;
   return settle(layout.filter(p => p.id !== target.id), target)?.layout ?? null;
 }
 
-export function add(layout, wanted) {
+function add(layout, wanted) {
   const free = p => !layout.some(o => covered(o, p));
   if (free(wanted)) return [...layout, wanted];
   let best = null;
-  for (const p of spots(wanted.id, wanted)) if (free(p) && (!best || area(p) > area(best))) best = p;
+  for (const p of spots(wanted)) if (free(p) && (!best || area(p) > area(best))) best = p;
   return best && [...layout, best];
+}
+
+/** Even on a full screen: the largest panel that can spare a place gives it up. */
+export function insert(layout, wanted) {
+  const free = add(layout, wanted), [w, h] = SMALLEST[wanted.id];
+  if (free) return free;
+  for (const giver of [...layout].sort((a, b) => area(b) - area(a))) {
+    const height = Math.min(giver.height - SMALLEST[giver.id][1], wanted.height), width = Math.min(giver.width - SMALLEST[giver.id][0], wanted.width), rest = layout.filter(p => p !== giver);
+    if (height >= h && giver.width >= w) return [...rest, { ...giver, height: giver.height - height }, { ...giver, id: wanted.id, row: giver.row + giver.height - height, height }];
+    if (width >= w && giver.height >= h) return [...rest, { ...giver, width: giver.width - width }, { ...giver, id: wanted.id, column: giver.column + giver.width - width, width }];
+  }
+  return null;
 }
 
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -87,4 +104,46 @@ export function sunIsUp(time, latitude, longitude) {
   const tilt = Math.asin(wave(23.439) * wave(l)), eq = -1.915 * wave(g) - 0.02 * wave(2 * g) + 2.466 * wave(2 * l) - 0.053 * wave(4 * l);
   const h = ((time / 864e5 % 1) * 360 + longitude + eq - 180) * r;
   return Math.sin(latitude * r) * Math.sin(tilt) + Math.cos(latitude * r) * Math.cos(tilt) * Math.cos(h) > -0.0145;
+}
+
+// ---- The Hebrew calendar
+
+const MONTHS = ['תשרי', 'חשוון', 'כסלו', 'טבת', 'שבט', 'אדר', 'ניסן', 'אייר', 'סיוון', 'תמוז', 'אב', 'אלול'], LEAP = [...MONTHS.slice(0, 5), 'אדר א׳', 'אדר ב׳', ...MONTHS.slice(6)];
+const WEEK = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const isLeap = year => (7 * year + 1) % 19 < 7;
+/** Days to the first new moon of the year, put off where Rosh Hashana may not fall on Sunday, Wednesday or Friday. */
+function elapsed(year) {
+  const months = Math.floor((235 * year - 234) / 19), parts = 12084 + 13753 * months, day = 29 * months + Math.floor(parts / 25920);
+  return 3 * (day + 1) % 7 < 3 ? day + 1 : day;
+}
+/** In days since 1.1.1970. A year of a length that does not exist moves its beginning. */
+function newYear(year) {
+  const [before, now, after] = [elapsed(year - 1), elapsed(year), elapsed(year + 1)];
+  return now - 1373427 - 719163 + (after - now === 356 ? 2 : now - before === 382 ? 1 : 0);
+}
+/** A number up to 999 in Hebrew letters. 15 and 16 are not written with the letters of the Name. */
+function letters(number) {
+  let text = '', left = number;
+  for (; left >= 400; left -= 400) text += 'ת';
+  if (left >= 100) text += 'קרש'[Math.floor(left / 100) - 1];
+  left %= 100;
+  text += left === 15 ? 'טו' : left === 16 ? 'טז' : ('יכלמנסעפצ'[Math.floor(left / 10) - 1] ?? '') + ('אבגדהוזחט'[left % 10 - 1] ?? '');
+  return text.length < 2 ? text + '׳' : text.slice(0, -1) + '״' + text.at(-1);
+}
+/** For example "י״ד בטבת תשפ״ז", of the day that lasts at noon. */
+export function hebrew(date, withYear = true) {
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5;
+  let year = date.getFullYear() + 3761;
+  if (day < newYear(year)) year--;
+  const length = (newYear(year + 1) - newYear(year)) % 10;
+  let left = day - newYear(year), month = 0;
+  for (const days of [30, length === 5 ? 30 : 29, length === 3 ? 29 : 30, 29, 30, ...isLeap(year) ? [30, 29] : [29], 30, 29, 30, 29, 30, 29]) { if (left < days) break; left -= days; month++; }
+  return `${letters(left + 1)} ב${(isLeap(year) ? LEAP : MONTHS)[month]}${withYear ? ' ' + letters(year % 1000) : ''}`;
+}
+const MONTH_DAY = new Intl.DateTimeFormat('he', { day: 'numeric', month: 'long' });
+/** What the clock shows, each as [whole, short]. A Hebrew day begins in the evening, between sunset and midnight. */
+export function dates(now, evening, { kind, hebrewFirst }) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (evening ? 1 : 0)), short = MONTH_DAY.format(now);
+  const ours = [`${kind === 'HEBREW' ? `${evening ? 'ליל ' : ''}${WEEK[day.getDay()]}, ` : ''}${hebrew(day)}`, hebrew(day, false)], theirs = [`${WEEK[now.getDay()]}, ${short}`, short];
+  return kind === 'HEBREW' ? [ours] : kind === 'GREGORIAN' ? [theirs] : hebrewFirst ? [ours, theirs] : [theirs, ours];
 }
