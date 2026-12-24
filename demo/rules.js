@@ -1,6 +1,6 @@
 // The same rules as in the launcher: panels on a grid of 12 by 6, and colours that can always be read.
 export const COLUMNS = 12, ROWS = 6;
-export const SMALLEST = { map: [3, 3], clock: [3, 3], music: [3, 3], media: [3, 2], radio: [2, 2], phone: [3, 2], speed: [2, 2], shortcuts: [4, 1] };
+export const SMALLEST = { map: [3, 3], clock: [3, 2], media: [3, 2], radio: [2, 2], phone: [3, 2], speed: [2, 2], shortcuts: [4, 1] };
 const inside = p => p.column >= 0 && p.row >= 0 && p.width > 0 && p.height > 0 && p.column + p.width <= COLUMNS && p.row + p.height <= ROWS;
 const covered = (a, b) => Math.max(0, Math.min(a.column + a.width, b.column + b.width) - Math.max(a.column, b.column)) * Math.max(0, Math.min(a.row + a.height, b.row + b.height) - Math.max(a.row, b.row));
 const area = p => p.width * p.height;
@@ -62,13 +62,20 @@ function readable(seed, panel) {
   return target;
 }
 
-export function colours(dark, seed, opacity) {
-  const solid = dark ? [23, 29, 38] : [255, 255, 255];
+/** The families of colours: the screen, a panel, and what lies inside a panel; by night and by day. */
+const SHELLS = {
+  SLATE: ['#0d1117', '#171d26', '#2a323e', '#dfe3e8', '#ffffff', '#c3cad3'], BLACK: ['#000000', '#0e0e10', '#26262a', '#f4f4f5', '#ffffff', '#d6d6da'],
+  MIDNIGHT: ['#081028', '#111c3d', '#24335f', '#d3def2', '#f6f9ff', '#b7c7e4'], GRAPHITE: ['#141210', '#211e1b', '#3a3530', '#e9e2d6', '#fffbf3', '#d3c8b6'],
+  FOREST: ['#08150f', '#10241a', '#224334', '#d6e5da', '#f6fcf7', '#b5cebc'], WINE: ['#1a0a12', '#2a131e', '#4a2637', '#f0dce0', '#fff8f9', '#ddbcc4'],
+};
+
+export function colours(dark, seed, opacity, shell = 'SLATE') {
+  const [bg, panel, track] = SHELLS[shell].slice(dark ? 0 : 3), solid = rgb(panel);
   const worst = mix(dark ? [255, 255, 255] : [0, 0, 0], solid, opacity);
   const accent = readable(rgb(seed), worst), ink = [16, 20, 26];
   return {
-    '--bg': dark ? '#0d1117' : '#dfe3e8', '--solid': hex(solid), '--panel': `rgba(${solid},${opacity})`, '--text': dark ? '#f2f4f7' : '#141a22',
-    '--muted': hex(readable(rgb(dark ? '#b3bcc8' : '#46515e'), worst)), '--track': dark ? '#2a323e' : '#c3cad3', '--accent': hex(accent),
+    '--bg': bg, '--solid': hex(solid), '--panel': `rgba(${solid},${opacity})`, '--text': dark ? '#f2f4f7' : '#141a22',
+    '--muted': hex(readable(rgb(dark ? '#b3bcc8' : '#46515e'), worst)), '--track': track, '--accent': hex(accent),
     '--on': contrast(accent, ink) > contrast(accent, [255, 255, 255]) ? '#10141a' : '#ffffff',
   };
 }

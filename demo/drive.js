@@ -41,12 +41,13 @@ export class Drive {
       maplibre.addProtocol('pmtiles', new window.pmtiles.Protocol().tile);
       maplibre.setWorkerUrl(here('vendor/maplibre-gl-worker.mjs'));
       maplibre.setRTLTextPlugin(here('vendor/rtl-text.js'), false).catch(e => console.warn('Hebrew labels', e));
+      this.key = dark + accent;
       this.map = new maplibre.Map({
         container: this.element, style: await this.style(dark, accent), center: START, zoom: 15, attributionControl: false, dragRotate: false, touchPitch: false, keyboard: false,
       });
       this.map.touchZoomRotate.disableRotation();
       this.map.on('dragstart', () => { this.following = false; this.away = performance.now(); this.changed(); });
-      this.map.on('load', () => this.line());
+      this.drawn = this.map.once('load').then(() => this.line());
     } catch (e) { // No WebGL here: everything else still works.
       console.warn('the map cannot be shown', e);
       this.element.innerHTML = '<div class="empty" style="height:100%">הדפדפן הזה לא מציג מפות</div>';
@@ -68,8 +69,10 @@ export class Drive {
     const key = dark + accent;
     if (!this.map || key === this.key) return;
     this.key = key;
-    this.map.setStyle(await this.style(dark, accent), { diff: false });
-    this.map.once('styledata', () => this.line());
+    const { layers } = await this.style(dark, accent);
+    await this.drawn;
+    // The two styles differ by their colours only, so the map never goes empty.
+    if (key === this.key) for (const { id, paint = {} } of layers) for (const [name, value] of Object.entries(paint)) this.map.setPaintProperty(id, name, value);
   }
 
   line() {

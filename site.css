@@ -47,8 +47,11 @@ h2{font-size:clamp(28px,3.4vw,42px);line-height:1.18;margin:0 0 14px;font-weight
 .stop li{display:flex;gap:14px;align-items:center}
 .stop li svg{color:var(--accent)}
 .looks{display:grid}
-.looks figure{width:80%;grid-area:1/1}
+.looks figure{width:80%;grid-area:1/1;align-self:start}
 .looks figure:last-child{justify-self:end;margin-top:27%}
+.looks.apart figure:last-child{margin-top:47%}
+.sets{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sets .unit{padding:6px;border-radius:16px}.sets img{border-radius:10px}
 .end{text-align:center;padding-block:200px 90px}
 .end p{color:var(--muted);font-size:20px;margin:0 0 20px}
 .band{background:#131922;padding-block:70px;margin-bottom:70px}
