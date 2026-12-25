@@ -47,6 +47,11 @@ export class Drive {
       });
       this.map.touchZoomRotate.disableRotation();
       this.map.on('dragstart', () => { this.following = false; this.away = performance.now(); this.changed(); });
+      // Names of streets may be missing without a word; the map itself may not.
+      this.map.on('error', e => {
+        if (e.sourceId !== 'map' || this.element.querySelector('.no-map')) return;
+        this.element.insertAdjacentHTML('beforeend', '<div class="no-map" dir="rtl"><span>המפה לא נטענה. ייתכן שהסינון באינטרנט חוסם אותה.</span></div>');
+      });
       this.drawn = this.map.once('load').then(() => this.line());
     } catch (e) { // No WebGL here: everything else still works.
       console.warn('the map cannot be shown', e);
