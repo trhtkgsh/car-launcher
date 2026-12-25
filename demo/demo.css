@@ -62,7 +62,12 @@ svg.i{width:36px;height:36px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .keyrow input{flex:1;align-self:center}
 .keyrow .names{flex:1;padding:0 12px;display:flex;flex-direction:column;justify-content:center}
 .entry{flex:1;min-height:0;display:flex;align-items:center;gap:14px;padding:0 16px;width:100%}
-.short{display:grid;height:100%;grid-auto-rows:1fr}
+.short{display:flex;flex-direction:column;height:100%}
+.short>div{flex:1;min-height:0;display:flex;align-items:center}
+.short button,.short i{flex:1 1 0}
+.short button{height:100%;padding:0}
+.short hr{border:0;height:2px;margin:0 16px;background:var(--track)}
+.short u{width:2px;height:60%;background:var(--track)}
 .short button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;overflow:hidden}
 .short span{max-width:100%}
 .short span.accent{display:flex}
@@ -258,3 +263,34 @@ input[type=range]{accent-color:var(--accent);height:60px}
 .files{flex:1;display:flex;flex-direction:column;gap:8px}
 .busy{color:var(--muted)}
 .busy span{display:flex}
+.new{position:relative;padding-inline-start:18px}
+.new::before{content:"";position:absolute;inset-inline-start:0;top:13px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* settings, since 0.13 */
+.doors{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:12px}
+.doors button{display:flex;align-items:center;gap:20px;padding:0 24px;border-radius:var(--r);background:var(--panel);min-width:0}
+.doors button>.accent{display:flex}
+.doors .grow>span{display:block}
+.pages{display:flex;flex-direction:column;gap:12px}
+.pages>*{flex:none}
+.pages button.row{padding:0}
+.card .pill:not(.on){background:var(--track)}
+.item .pill:not(.on){background:var(--track)}
+.lines{display:flex;flex-direction:column;gap:10px}
+.lines>*{flex:none}
+.fact{align-items:flex-start;gap:14px}
+.fact>*{flex:42}.fact>bdo{flex:58;text-align:right}
+.ask{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
+.ask .card{background:var(--solid);border:3px solid var(--accent);padding:32px;gap:24px;align-items:center;margin:40px}
+.trio button:has(svg){display:flex;align-items:center;justify-content:center;gap:10px}
+.order{display:flex;flex-direction:column;gap:8px}
+.order>div{height:64px;display:flex;align-items:center;gap:14px;padding-inline-start:16px;border-radius:var(--rs);background:var(--track);border:3px solid transparent}
+.order>div>.accent{display:flex}
+.order .lift{position:relative;border-color:var(--accent)}
+.handle{width:80px;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:grab;touch-action:none}
+.lift .handle{color:var(--accent);cursor:grabbing}
+/* another app, since 0.14 */
+.other{height:100%;display:flex;flex-direction:column;background:var(--solid);border-radius:var(--r)}
+.other>.row{flex:none;background:var(--track);min-height:76px;padding-inline-start:18px;border-radius:var(--r) var(--r) 0 0}
+.other>.stack{flex:1;height:auto}
+.hidden-film{z-index:1;pointer-events:none}
+.hidden-film .btn{pointer-events:auto;font-size:24px}

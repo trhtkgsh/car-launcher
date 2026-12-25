@@ -15,7 +15,7 @@
 - `index.html` – אתר התדמית. התמונות ב־`img/` צולמו מהסימולטור.
 - `film/` – הסרטון: היכרות, הורדה והתקנה, ומדריך קצר.
 - `app.json` – הגרסה שמוצעת להורדה. האפליקציה קוראת את אותה רשימה מתוך הגרסה שתחת [app](https://github.com/trhtkgsh/car-launcher/releases/tag/app).
-- `simulator.html`, `demo/` – הסימולטור. רץ כולו בדפדפן.
+- `simulator.html`, `demo/` – הסימולטור. רץ כולו בדפדפן. `demo/news.txt` קובע איזו גרסה הוא מציג ומה חדש בה.
 - `tools/` – בניית קובצי המפה.
 - `.github/workflows/maps.yml` – בונה מפות חדשות ב־5 בכל חודש ומפרסם אותן תחת [maps](https://github.com/trhtkgsh/car-launcher/releases/tag/maps).
 

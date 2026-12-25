@@ -144,6 +144,9 @@ export class Drive {
 
   stop() { this.moving = this.moving && !this.path; this.path = null; this.speed = 0; this.moving = false; this.set({ stage: 'IDLE', target: null, route: null, progress: null }); }
 
+  /** The guidance went to another app. The car goes on. */
+  hand() { if (!this.moving) return this.stop(); this.set({ stage: 'IDLE', target: null, route: null, progress: null }); }
+
   /** Driving about without a destination. */
   cruise(on) {
     if (on && !this.path) this.follow(this.places.reduce((a, b) => b.at.at(-1) > a.at.at(-1) ? b : a));
