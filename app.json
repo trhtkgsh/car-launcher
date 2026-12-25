@@ -1,12 +1,11 @@
 {
- "version": "0.13",
- "code": 14,
- "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.13.apk",
- "size": 53873609,
- "sha256": "65b766cea61e58213e635aed27e285cde2019d0174734d87569a8ab562d4ecc9",
+ "version": "0.14",
+ "code": 15,
+ "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.14.apk",
+ "size": 53891166,
+ "sha256": "3454ac081f4d18832582f1bc4e72bcc211f8ccd52c93e583bcdb0bffe558f6f1",
  "news": [
-  "כל ההגדרות של מסך הרכב בעמוד אחד, \"הגדרות אפליקציה\", במקום כפתור העיצוב",
-  "עמוד עדכונים: האפליקציה והמפות נבדקות יחד בלחיצה אחת, ורואים מה חדש",
-  "עמוד אודות: גרסה, פרטיות, רכיבים ורישיונות"
+  "כפתור Waze בכרטיס היעד ועל פנל המפה: היעד עובר ל-Waze, גם באמצע הנחיה",
+  "במכשיר שמאפשר חלונות, Waze יושבת על פנל המפה במסך הבית"
  ]
 }
