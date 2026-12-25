@@ -324,7 +324,7 @@ const tripCard = () => { const p = drive.nav.progress, r = drive.nav.route; retu
 const HUES = { bg: '#0d1117', accent: '#f0a83a', text: '#f2f4f7' };
 const SCREENS = {
   home: () => `<div id="grid">${settings.layout.map(p => panel(p)).join('')}</div>`, edit: editScreen, apps: appsScreen,
-  nav: navScreen, own: ownScreen, maps: mapsScreen, check: checkScreen, exempt: exemptScreen, about: aboutScreen, waze: () => wazeFace(true), music: musicScreen, radio: radioScreen, phone: phoneScreen, media: mediaScreen, video: videoScreen, 'video-settings': videoSettings,
+  nav: navScreen, own: ownScreen, maps: mapsScreen, check: checkScreen, exempt: exemptScreen, about: aboutScreen, guide: guideScreen, waze: () => wazeFace(true), music: musicScreen, radio: radioScreen, phone: phoneScreen, media: mediaScreen, video: videoScreen, 'video-settings': videoSettings,
   settings: () => `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow">הגדרות</span></div><div class="empty">ברכב נפתח כאן מסך ההגדרות של המכשיר עצמו.</div>`,
 };
 
@@ -445,7 +445,7 @@ function ownScreen() {
   const doors = [['עיצוב', 'palette', 'פנלים, קיצורים, צבעים, רקע ושעון', 'go', 'edit'], ['עדכונים', 'download', fresh || `גרסה ${version()}`, 'maps', ''], ['בדיקת נסיעה', 'passenger', CHECKS[passenger.check], 'open', 'check'],
     ['נגן הווידאו', 'video', 'כתוביות, מהירות וחלון קטן', 'open', 'video-settings'], ['בחירת רדיו', 'radio', 'איזו אפליקציה היא הרדיו', 'elsewhere', 'בחירת רדיו'], ['בדיקת GPS', 'satellite', 'עוצמת הקליטה והקלטת נסיעה', 'elsewhere', 'בדיקת GPS'],
     ['מדידת ביצועים', 'gauge', 'כמה חלק המסך פועל, על מסך הבית', 'elsewhere', 'מדידת ביצועים'], ['דוח רדיו וטלפון', 'save', 'קובץ לאיתור תקלות, בתיקיית Download', 'elsewhere', 'דוח רדיו וטלפון'], ['אודות', 'notice', 'פרטיות, רכיבים ורישיונות', 'open', 'about']];
-  return `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow" style="padding:0 8px">הגדרות אפליקציה</span></div>
+  return `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow" style="padding:0 8px">הגדרות אפליקציה</span>${btn('סרטון הסבר', 'play', 'open', '', 'guide')}</div>
 <div class="doors">${doors.map(([name, i, about_, act, arg]) => `<button data-do="${act}" data-arg="${arg}"><span class="accent">${icon(i, 48)}</span><span class="grow"><span class="big">${name}</span><span class="${name === 'עדכונים' && fresh ? 'accent' : 'muted'}">${about_}</span></span></button>`).join('')}</div>`;
 }
 
@@ -462,6 +462,21 @@ ${passenger.others ? `<div class="row"><span class="grow"><span style="display:b
 function exemptScreen() {
   return `${pageTitle('מהירות אמיתית', 'check')}<div class="card" style="flex:none">כשאפליקציה מסומנת נמצאת על המסך, כולן מקבלות את המהירות האמיתית. במעבר לאפליקציה אחרת היא חוזרת ל־0.</div>
 <div class="grid2 scroll">${Object.entries(APPS).map(([id, [name, i]]) => `<button class="item" role="switch" aria-checked="${passenger.exempt.includes(id)}" style="padding:0 16px;gap:14px" data-do="exempt" data-arg="${id}"><span class="accent" style="display:flex">${icon(i)}</span><span class="one grow">${name}</span>${pill(passenger.exempt.includes(id))}</button>`).join('')}</div>`;
+}
+
+/** The film that explains the launcher. One and the same element through every drawing, so that it goes on from where it is. */
+const guide = Object.assign(document.createElement('video'), { src: new URL('../film/car-launcher.mp4', import.meta.url).href, controls: true, playsInline: true, preload: 'none' });
+guide.onplay = () => { film.playing = player.playing = radio.on = false; };
+guide.onended = () => { if (page === 'guide') { page = 'own'; paint(); } };
+guide.onerror = () => { if (page === 'guide') toast('הסרטון לא נטען. ייתכן שהרשת חוסמת אותו.'); };
+function guideScreen() { return `${pageTitle('סרטון הסבר', 'own')}<div class="guide grow" data-guide>${driving() ? `<div class="hidden-film"><span class="accent">${icon('volume', 72)}</span><b>התמונה מוסתרת בזמן נסיעה. השמע ממשיך.</b>${notDriver()}</div>` : ''}</div>`; }
+function showGuide(opened, went) {
+  const place = $('[data-guide]', unit);
+  if (!place) return;
+  if (opened) guide.currentTime = 0;
+  guide.style.visibility = driving() ? 'hidden' : '';
+  place.prepend(guide);
+  if (opened || went) guide.play().catch(() => {}); // Without a sound allowed yet, the buttons are there.
 }
 
 const PARTS = { 'נתוני המפה והדרכים': '© OpenStreetMap contributors, ODbL', 'אריחי המפה': 'Protomaps', 'תצוגת המפה': 'MapLibre, BSD-2-Clause', 'כתב המפה': 'Noto Sans Hebrew, OFL 1.1; Roboto, Apache-2.0', 'סרטונים': 'LibVLC, LGPL-2.1', 'מוזיקה': 'AndroidX Media3, Apache-2.0', 'המסכים': 'Jetpack Compose, Apache-2.0' };
@@ -674,6 +689,7 @@ function paint() {
   for (const [k, v] of Object.entries({ ...vars, '--r': big + 'px', '--rs': small + 'px', '--frame': { NONE: '0px solid', LINE: '2px solid color-mix(in srgb,var(--muted) 45%,transparent)', ACCENT: '2px solid var(--accent)' }[l.frame] })) unit.style.setProperty(k, v);
   if (before === 'video' && page !== 'video' && !page.startsWith('video')) leaveVideo();
   if (page === 'video') { film.small = false; if (film.i < 0) page = 'media'; }
+  const opened = before !== page, went = !guide.paused;
   before = page;
   const focus = document.activeElement?.id, caret = document.activeElement?.selectionStart;
   const scrolls = [...unit.querySelectorAll('.scroll')].map(e => e.scrollTop), here = page + (page === 'edit' ? ui.part : ''), same = unit.dataset.page === here;
@@ -681,9 +697,11 @@ function paint() {
   const bar = callBar();
   drive.element.remove();
   drive.car.remove();
+  guide.remove();
   unit.innerHTML = page === 'video' ? `${SCREENS.video()}${bar && `<div class="screen" style="position:absolute;inset:12px;height:auto;pointer-events:none">${bar}</div>`}` : `${over ? backdrop() : ''}<div class="screen">${page === 'home' ? '' : bar}${SCREENS[page]()}${page === 'home' ? bar : ''}</div>${film.small && film.i >= 0 && page !== 'edit' ? smallWindow() : ''}${ui.asking ? askParked() : ''}`;
   unit.classList.toggle('film', page === 'video');
   drawFilm();
+  showGuide(opened, went);
   unit.dataset.page = here;
   if (same) unit.querySelectorAll('.scroll').forEach((e, i) => { e.scrollTop = scrolls[i] ?? 0; });
   // The chosen panel opens in the list, wherever it was touched.

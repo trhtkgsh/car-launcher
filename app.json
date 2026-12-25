@@ -1,11 +1,10 @@
 {
- "version": "0.14",
- "code": 15,
- "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.14.apk",
- "size": 53891166,
- "sha256": "3454ac081f4d18832582f1bc4e72bcc211f8ccd52c93e583bcdb0bffe558f6f1",
+ "version": "0.15",
+ "code": 16,
+ "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.15.apk",
+ "size": 63609162,
+ "sha256": "f0393de1e6f96268fe7fba4b995d9d152faea58ec9270eae99d2f90e26dcdc2c",
  "news": [
-  "כפתור Waze בכרטיס היעד ועל פנל המפה: היעד עובר ל-Waze, גם באמצע הנחיה",
-  "במכשיר שמאפשר חלונות, Waze יושבת על פנל המפה במסך הבית"
+  "סרטון הסבר בתוך האפליקציה, גם בלי אינטרנט: \"הגדרות אפליקציה\", \"סרטון הסבר\""
  ]
 }
