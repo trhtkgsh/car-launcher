@@ -1,7 +1,12 @@
 {
- "version": "0.12",
- "code": 13,
- "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.12.apk",
- "size": 53860049,
- "sha256": "554c1fca1a783601cb53efc0899fba3883563ff9d73643285ee722bf78efe04a"
+ "version": "0.13",
+ "code": 14,
+ "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.13.apk",
+ "size": 53873609,
+ "sha256": "65b766cea61e58213e635aed27e285cde2019d0174734d87569a8ab562d4ecc9",
+ "news": [
+  "כל ההגדרות של מסך הרכב בעמוד אחד, \"הגדרות אפליקציה\", במקום כפתור העיצוב",
+  "עמוד עדכונים: האפליקציה והמפות נבדקות יחד בלחיצה אחת, ורואים מה חדש",
+  "עמוד אודות: גרסה, פרטיות, רכיבים ורישיונות"
+ ]
 }
