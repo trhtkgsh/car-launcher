@@ -1,10 +1,10 @@
 {
- "version": "0.15",
- "code": 16,
- "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.15.apk",
- "size": 63609162,
- "sha256": "f0393de1e6f96268fe7fba4b995d9d152faea58ec9270eae99d2f90e26dcdc2c",
+ "version": "0.16",
+ "code": 17,
+ "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.16.apk",
+ "size": 63609634,
+ "sha256": "521b2ee2d7b8741b18f3c493bdf1fd6530b779481c237e02d75ecc820d367b23",
  "news": [
-  "סרטון הסבר בתוך האפליקציה, גם בלי אינטרנט: \"הגדרות אפליקציה\", \"סרטון הסבר\""
+  "המפה עולה לבד גם כשהמכשיר סוגר את מסך הרכב בזמן ההתנעה, בלי ללחוץ \"הפעל את המפה\""
  ]
 }
