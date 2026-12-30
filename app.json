@@ -1,10 +1,11 @@
 {
- "version": "0.16",
- "code": 17,
- "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.16.apk",
- "size": 63609634,
- "sha256": "521b2ee2d7b8741b18f3c493bdf1fd6530b779481c237e02d75ecc820d367b23",
+ "version": "0.17",
+ "code": 18,
+ "url": "https://github.com/trhtkgsh/car-launcher/releases/download/app/car-launcher-0.17.apk",
+ "size": 63611402,
+ "sha256": "c779f9afb792ac4328d8d11fbd6617160899d08b33941a35e4b4c6079e0ab9be",
  "news": [
-  "המפה עולה לבד גם כשהמכשיר סוגר את מסך הרכב בזמן ההתנעה, בלי ללחוץ \"הפעל את המפה\""
+  "פנל המדיה בלשוניות: \"וידאו\" ו\"מוזיקה\", ומעבר ביניהן בנגיעה",
+  "לחצן תיקייה ליד הלשוניות, ישר לתיקיות הסרטונים או השירים"
  ]
 }

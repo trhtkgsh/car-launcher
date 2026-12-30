@@ -13,7 +13,7 @@ const tile = (text, name, act, kind = '', arg = '') => `<button class="tile ${ki
 const only = (label, name, act, arg = '', kind = '') => `<button class="icon-btn ${kind}" aria-label="${esc(label)}" title="${esc(label)}" data-do="${act}" data-arg="${esc(arg)}">${icon(name)}</button>`;
 const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-const PANELS = { map: ['מפה', 'map'], clock: ['שעון', 'clock'], media: ['שמע ווידאו', 'media'], radio: ['רדיו', 'radio'], phone: ['טלפון', 'phone'], speed: ['מהירות', 'gauge'], shortcuts: ['קיצורי דרך', 'apps'] };
+const PANELS = { map: ['מפה', 'map'], clock: ['שעון', 'clock'], media: ['וידאו ומוזיקה', 'media'], radio: ['רדיו', 'radio'], phone: ['טלפון', 'phone'], speed: ['מהירות', 'gauge'], shortcuts: ['קיצורי דרך', 'apps'] };
 const PLACES = { nav: ['ניווט', 'navigation'], phone: ['טלפון', 'phone'], music: ['מוזיקה', 'song'], radio: ['רדיו', 'radio'], media: ['וידאו', 'video'], settings: ['הגדרות', 'settings'], own: ['הגדרות אפליקציה', 'gear'], apps: ['הכול', 'apps'] };
 const APPS = { waze: ['Waze', 'traffic'], eq: ['אקולייזר', 'equalizer'], files: ['קבצים', 'folder'], hebrew: ['לוח עברי', 'star'], weather: ['מזג אוויר', 'sun'] };
 /** Whatever can stand among the shortcuts. */
@@ -35,8 +35,10 @@ const setOf = id => ({ ...LOOK, ...SETS[id][1] });
 const place = (id, column, row, width, height) => ({ id, column, row, width, height });
 const DEFAULTS = () => ({
   columns: COLUMNS, layout: [place('map', 0, 0, 10, 10), place('clock', 10, 0, 8, 6), place('media', 18, 0, 6, 10), place('radio', 10, 6, 4, 4), place('speed', 14, 6, 4, 4), place('shortcuts', 0, 10, 24, 2)],
-  look: { ...LOOK }, shortcuts: ['nav', 'phone', 'music', 'media', 'own', 'apps'], grouped: true, turns: true, display: 'REGULAR', date: { kind: 'GREGORIAN', hebrewFirst: true, beside: false },
+  look: { ...LOOK }, shortcuts: ['nav', 'phone', 'music', 'media', 'own', 'apps'], grouped: true, turns: true, display: 'REGULAR', date: { kind: 'GREGORIAN', hebrewFirst: true, beside: false }, media: 'video',
 });
+/** The tab of the media panel is not a part of the design. */
+const USUAL = () => ({ ...DEFAULTS(), media: settings.media });
 const song = (title, artist, album, folder, length, drive = 'זיכרון המכשיר') => ({ title, artist, album, folder, length, drive });
 const SONGS = [
   song('שלום עליכם', 'מקהלת הדוגמה', 'ניגוני שבת', 'שבת', 214), song('לכה דודי', 'מקהלת הדוגמה', 'ניגוני שבת', 'שבת', 268), song('מנוחה ושמחה', 'מקהלת הדוגמה', 'ניגוני שבת', 'שבת', 191),
@@ -92,7 +94,7 @@ function load() {
     const whole = !valid(layout) ? usual.layout : layout.some(p => p.id === 'shortcuts') ? layout : insert(layout, usual.layout.find(p => p.id === 'shortcuts')) ?? usual.layout;
     const shortcuts = kept.shortcuts.map(id => id === 'edit' ? 'own' : id).filter(id => DOORS[id]);
     Object.assign(passenger, kept.passenger);
-    return { ...usual, layout: whole, look: { ...usual.look, ...kept.look }, shortcuts: shortcuts.includes('own') ? shortcuts : [...shortcuts, 'own'], grouped: kept.grouped ?? true, turns: kept.turns ?? true, display: SCALES[kept.display] ? kept.display : 'REGULAR', date: { ...usual.date, ...kept.date } };
+    return { ...usual, layout: whole, look: { ...usual.look, ...kept.look }, shortcuts: shortcuts.includes('own') ? shortcuts : [...shortcuts, 'own'], grouped: kept.grouped ?? true, turns: kept.turns ?? true, display: SCALES[kept.display] ? kept.display : 'REGULAR', date: { ...usual.date, ...kept.date }, media: kept.media === 'audio' ? 'audio' : 'video' };
   } catch { return null; }
 }
 function save() { if (bare) return; try { localStorage.setItem('car-demo-9', JSON.stringify({ ...settings, passenger: { ...passenger, check: passenger.check === 'OFF' ? 'OFF' : 'WORKS' } })); } catch { /* A private window keeps nothing. */ } }
@@ -188,43 +190,55 @@ function volumeRow(w, h) {
 const about = v => v.at ? `המשך מ־${minutes(v.at)}` : 'סרטון חדש';
 const still = v => `<img src="${picture(v.film, false, HUES)}" alt="">`;
 const playWith = v => `data-do="play-video" data-arg="${VIDEOS.indexOf(v)}"`;
-const offer = (v, high) => `<button class="offer" style="${high ? `flex:none;height:${high}px` : 'flex:1'}" ${playWith(v)}><span class="shot">${still(v)}<span>${icon('play', 26)}</span></span><span class="grow"><span class="one" style="display:block">${v.name}</span><span class="muted one" style="display:block">${about(v)}</span></span></button>`;
+/** The file to go on with, in one row. */
+const offer = (v, w, h) => `<button class="offer" style="flex:none;height:${h}px" ${playWith(v)}>${w >= 230 ? `<span class="shot" style="height:${clamp(h - 12, 24, 56)}px">${still(v)}<span>${icon('play', 26)}</span></span>` : `<span class="accent">${icon('play', 28)}</span>`}<span class="grow">${fitted(v.name, w - (w >= 230 ? 40 + clamp(h - 12, 24, 56) * 1.4 : 68))}${h >= 72 ? `<span class="muted one" style="display:block">${about(v)}</span>` : ''}</span></button>`;
+/** What played when the panel was last drawn, so that only something that begins brings its tab up. */
+let heard = null;
+/** The chosen tab is one surface with what is under it, and the others lie lower. */
+function mediaTabs(w, h, chosen, plays) {
+  const fresh = VIDEOS.filter(x => x.state === 'new' && reachable(x)).length, wide_ = w >= 260, each = (w - 3) / 2.6 - 48;
+  const tab = (kind, name, picture_, count) => `<button role="tab" aria-selected="${kind === chosen}" class="${kind === chosen ? 'on' : ''}" data-do="media-side" data-arg="${kind}" aria-label="${name}${count ? `, ${count} חדשים` : ''}${kind === plays ? ', מתנגן עכשיו' : ''}">${icon(picture_, 28)}${wide_ ? fitted(name, each - (count ? 18 : 0)) + (count ? `<small>${count}</small>` : '') : ''}${kind === plays ? '<i></i>' : ''}</button>`;
+  return `<div class="tabs2" role="tablist" style="height:${h}px">${tab('video', 'וידאו', 'video', fresh)}${tab('audio', 'מוזיקה', 'song', 0)}${key(chosen === 'video' ? 'תיקיות הווידאו' : 'תיקיות המוזיקה', 'folder', 'media-folders', chosen, wide_ ? 'style="flex:.6"' : '')}</div>`;
+}
 function mediaFace(w, h) {
-  const v = shownFilm(), s = now(), high = part => `style="flex:none;height:${part}px"`;
+  const v = shownFilm(), s = now(), high = part => `style="flex:none;height:${part}px"`, plays = v && film.playing ? 'video' : s && player.playing ? 'audio' : null;
+  if (plays && plays !== heard) settings.media = plays;
+  heard = plays;
+  const tiny = h < 140 || w < 110;
   // An open video that is paused gives way to a song that plays.
-  const main = v && (film.playing || !(s && player.playing))
-    ? { title: v.name, line: v.folder, part: v.at / v.length, playing: film.playing, open: 'data-do="open-video"', keys: ['video-previous', 'panel-video', 'video-next'], art: still(v) }
+  const kind = !tiny ? settings.media : v && plays !== 'audio' ? 'video' : 'audio';
+  const main = kind === 'video'
+    ? v && { title: v.name, line: v.folder, part: v.at / v.length, playing: film.playing, open: 'data-do="open-video"', keys: ['video-previous', 'panel-video', 'video-next'], art: still(v) }
     : s && { title: s.title, line: s.artist, part: s.folder === 'שיעורים' ? player.at / s.length : null, playing: player.playing, open: 'data-do="go" data-arg="music"', keys: ['previous', 'toggle', 'next'], art: icon('song', 60) };
-  const waits = VIDEOS.find(x => x !== v && x.state === 'progress' && reachable(x)) ?? VIDEOS.find(x => x !== v && x.state === 'new' && reachable(x)), fresh = VIDEOS.filter(x => x.state === 'new' && reachable(x)).length;
+  const waits = kind === 'audio' && !tiny ? null : VIDEOS.find(x => x !== v && x.state === 'progress' && reachable(x)) ?? VIDEOS.find(x => x !== v && x.state === 'new' && reachable(x));
   const back = () => key('הקודם', 'step_back', main.keys[0]), next = () => key('הבא', 'step_forward', main.keys[2]), play = () => key(main.playing ? 'השהיה' : 'ניגון', main.playing ? 'pause' : 'play', main.keys[1], '', '', 'main');
   const loudKey = (more = '') => key('עוצמת השמע', 'volume', 'loud', '', more);
-  if (h < 130 || w < 110) {
+  if (tiny) {
     if (ui.loud) return volumeRow(w, h);
     const k = Math.min(76, h * 1.4), sound = w >= k + 150, rest = w - (sound ? k : 0), one = `style="flex:none;width:${k}px"`;
     let inner;
-    if (!main) inner = small(rest, h, waits ? 'play' : 'media', waits?.name ?? 'שמע ווידאו', ...waits ? ['play-video', VIDEOS.indexOf(waits)] : ['go', 'media']);
-    else if (h >= 84 && w < k + 110) return `<div class="column"><div style="height:${h / 2}px">${small(w, h / 2, 'song', main.title, ...v && main.title === v.name ? ['open-video'] : ['go', 'music'])}</div><div class="keyrow">${play()}</div></div>`;
+    if (!main) inner = small(rest, h, waits ? 'play' : 'media', waits?.name ?? PANELS.media[0], ...waits ? ['play-video', VIDEOS.indexOf(waits)] : ['go', 'media']);
+    else if (h >= 84 && w < k + 110) return `<div class="column"><div style="height:${h / 2}px">${small(w, h / 2, 'song', main.title, ...kind === 'video' ? ['open-video'] : ['go', 'music'])}</div><div class="keyrow">${play()}</div></div>`;
     else {
       const count = rest < k * 2 ? 1 : rest < k * 3 + 120 ? 2 : 3, names = rest - k * count >= 60, side = names ? one : '';
       inner = `<div class="keyrow" dir="ltr">${count === 3 ? key('הקודם', 'step_back', main.keys[0], '', side) : ''}${key(main.playing ? 'השהיה' : 'ניגון', main.playing ? 'pause' : 'play', main.keys[1], '', side, 'main')}${count > 1 ? key('הבא', 'step_forward', main.keys[2], '', side) : ''}${names ? `<button class="names" dir="rtl" ${main.open}>${fitted(main.title, rest - k * count - 24)}${h >= 72 ? `<span class="muted one">${main.line}</span>` : ''}</button>` : ''}</div>`;
     }
     return `<div class="keyrow" dir="ltr"><div dir="rtl" style="width:${rest}px;height:100%">${inner}</div>${sound ? loudKey(one) : ''}</div>`;
   }
-  const rows = Math.floor(h / 76), row = Math.min(76, h * 0.45);
-  // The bar has a row of its own in a high panel, and otherwise comes up in the place of the buttons.
-  const bar = h >= (main ? 400 : 230), louder = ui.loud && !bar, low = main && rows < 3, room = (main ? h - row * ((low ? 0 : 1) + (waits && rows >= 4 ? 1 : 0) + (bar ? 1 : 0) + 1) : h - row * (bar ? 2 : 1));
-  const videos = fresh ? `וידאו (${fresh})` : 'וידאו', withKey = !bar && !main && w >= 190, each = w / (withKey ? 2.6 : 2) - 46;
-  const ways = louder && !main ? `<div class="lit" ${high(row)}>${volumeRow(w, row)}</div>` : `<div class="keyrow ways" ${high(row)}><button data-do="go" data-arg="music"><span class="accent">${icon('song', 30)}</span>${fitted('שמע', each)}</button><button data-do="go" data-arg="media"><span class="accent">${icon('video', 30)}</span>${fitted(videos, each)}</button>${withKey ? loudKey('style="flex:.6"') : ''}</div>`;
-  const lit = inner => `<div class="lit">${inner}</div>`, loudness = bar ? `<div ${high(row)}>${volumeRow(w, row)}</div>` : '';
+  const row = Math.min(76, h * 0.34), tabs = mediaTabs(w, row, kind, plays);
+  // The bar has a row of its own in a high panel, and where nothing plays. Otherwise it comes up in the place of the buttons.
+  const bar = h >= 400 || !main, loudness = bar ? `<div class="lit" ${high(row)}>${volumeRow(w, row)}</div>` : '';
   if (!main) {
-    const quiet = !waits ? small(w, room, 'media', 'אין כרגע קבצים להמשך', 'go', 'media') : room < 290 ? offer(waits) : `<button class="wait" ${playWith(waits)}><span class="shot" style="height:${Math.min((w - 28) * 9 / 16, room - 128)}px">${still(waits)}<span>${icon('play', 26)}</span></span><span class="one">${waits.name}</span><span class="muted one">${about(waits)}</span>${waits.at ? progress(waits.at / waits.length) : ''}</button>`;
-    return `<div class="column">${quiet}${loudness}${ways}</div>`;
+    const room = h - row * 2, choose = kind === 'video' ? ['video', 'בחירת סרטון', 'go', 'media'] : ['song', 'בחירת שיר', 'go', 'music'];
+    const quiet = !waits ? small(w, room, ...choose) : room < 290 ? offer(waits, w, room) : `<button class="wait" ${playWith(waits)}><span class="shot" style="height:${Math.min((w - 28) * 9 / 16, room - 128)}px">${still(waits)}<span>${icon('play', 26)}</span></span><span class="one">${waits.name}</span><span class="muted one">${about(waits)}</span>${waits.at ? progress(waits.at / waits.length) : ''}</button>`;
+    return `<div class="column">${tabs}<div style="flex:1;min-height:0;display:flex;flex-direction:column">${quiet}</div>${loudness}</div>`;
   }
-  const names = `${fitted(main.title, w - (room >= 180 || w < 230 ? 28 : 28 + 14 + clamp(room - 28, 48, 72)))}<span class="muted one">${main.line}</span>`, line = main.part === null ? '' : progress(main.part).replace('<i', '<i id="mediabar"');
+  const offers = waits && h >= 76 * 4, louder = ui.loud && !bar, room = h - row * (2 + (offers ? 1 : 0) + (bar ? 1 : 0)), art = clamp(room - 12, 24, 72);
+  const names = `${fitted(main.title, w - (room >= 180 || w < 230 ? 28 : 28 + 14 + art))}${room >= 72 ? `<span class="muted one">${main.line}</span>` : ''}`, line = main.part === null ? '' : progress(main.part).replace('<i', '<i id="mediabar"');
   const face = room >= 180 ? `<button class="playing" ${main.open}><span class="art" style="--art:${room - (line ? 134 : 120)}px">${main.art}</span>${names}${line}</button>`
-    : `<button class="playing beside" style="padding:${room < 96 ? 4 : 14}px 14px" ${main.open}>${w >= 230 ? `<span class="art" style="--art:${clamp(room - 28, 48, 72)}px">${main.art.replaceAll('60px', '36px')}</span>` : ''}<span class="names">${names}</span></button>`;
-  const keys = louder ? lit(volumeRow(w, row)) : `<div class="keyrow" dir="ltr">${bar || w >= 190 ? back() : ''}${play()}${next()}${bar ? '' : loudKey()}${low && w >= 340 ? key('וידאו', 'video', 'go', 'media') : ''}</div>`;
-  return `<div class="column">${face}<div ${high(row)}>${keys}</div>${loudness}${waits && rows >= 4 ? offer(waits, row) : ''}${low ? '' : ways}</div>`;
+    : `<button class="playing beside" style="padding:${room < 96 ? 4 : 14}px 14px" ${main.open}>${w >= 230 ? `<span class="art" style="--art:${art}px">${main.art.replaceAll('60px', `${art / 2}px`)}</span>` : ''}<span class="names">${names}</span></button>`;
+  const keys = louder ? `<div class="lit">${volumeRow(w, row)}</div>` : `<div class="keyrow" dir="ltr">${bar || w >= 190 ? back() : ''}${play()}${next()}${bar ? '' : loudKey()}</div>`;
+  return `<div class="column">${tabs}${face}<div ${high(row)}>${keys}</div>${loudness}${offers ? offer(waits, w, row) : ''}</div>`;
 }
 
 const busy = text => `<span class="row busy"><span class="spinning accent">${icon('refresh')}</span>${text}</span>`;
@@ -351,7 +365,7 @@ const HELP = 'נגיעה בפנל בוחרת אותו. גרירה מזיזה, ו
 const written = s => JSON.stringify({ ...s, layout: [...s.layout].sort((a, b) => a.id < b.id ? -1 : 1) });
 function editScreen() {
   const l = settings.look, chosen = settings.layout.find(p => p.id === ui.chosen), vars = Object.entries(colours(dark(), l.accent, l.background === 'plain' ? 1 : l.opacity / 100, l.shell)).map(([k, v]) => `${k}:${v}`).join(';');
-  return `<div class="editing"><div class="desk"><div class="row">${btn('סיום', 'done', 'home', 'primary grow')}${history.length ? btn('ביטול', 'undo', 'undo') : ''}${written(settings) === written(DEFAULTS()) ? '' : btn('איפוס', 'reset', 'reset')}</div>
+  return `<div class="editing"><div class="desk"><div class="row">${btn('סיום', 'done', 'home', 'primary grow')}${history.length ? btn('ביטול', 'undo', 'undo') : ''}${written(settings) === written(USUAL()) ? '' : btn('איפוס', 'reset', 'reset')}</div>
 <div class="mini" style="width:744px;height:${720 * REDUCED}px;${vars}"><div class="ground">${backdrop()}</div><div id="grid" data-do="choose" style="inset:${12 * REDUCED}px">${settings.layout.map(p => panel(p, REDUCED)).join('')}${settings.layout.map(p => `<button class="hold ${p === chosen ? 'on' : ''}" data-panel="${p.id}" data-do="choose" data-arg="${p.id}" style="${css(spot(p, REDUCED))};--s:${spot(p, REDUCED).s}" aria-label="${PANELS[p.id][0]}"></button>`).join('')}${chosen ? corner(chosen) : ''}</div></div>
 <div id="hint" class="${ui.message ? 'accent' : 'muted'}">${ui.message ?? HELP}</div></div>
 <aside class="tabbed"><div class="scroll" data-tab="${ui.part}">${TABS[ui.part][2]()}</div><nav>${Object.entries(TABS).map(([id, [name, i]]) => `<button class="${ui.part === id ? 'on' : ''}" data-do="part" data-arg="${id}">${icon(i, 30)}${name}</button>`).join('')}</nav></aside></div>`;
@@ -851,7 +865,7 @@ const DO = {
   },
   'waze-close'() { Object.assign(waze, { open: false, target: null }); },
   elsewhere(name) { toast(`רק ברכב עצמו: ${name}`); }, turns() { settings.turns = !settings.turns; save(); }, center() { drive.following = true; },
-  undo() { settings = history.pop(); ui.message = null; save(); }, reset() { change(DEFAULTS()); },
+  undo() { settings = history.pop(); ui.message = null; save(); }, reset() { change(USUAL()); },
   part(id) { ui.part = id; }, choose(id) { ui.chosen = id || null; if (id) ui.part = 'panels'; },
   hide(id) { if (ui.chosen === id) ui.chosen = null; arrange(settings.layout.filter(p => p.id !== id)); },
   show(id) { ui.chosen = id; arrange(insert(settings.layout, DEFAULTS().layout.find(p => p.id === id) ?? place(id, 0, 0, ...SMALLEST[id])), FULL); },
@@ -893,6 +907,7 @@ const DO = {
   'contact-new'() { ui.contact = { name: '', number: '' }; }, 'contact-edit'(n) { ui.contact = { ...person(n), old: person(n) }; }, 'contact-close'() { ui.contact = null; },
   'contact-save'() { const { name, number, old } = ui.contact, n = number.replace(/[^\d+*#]/g, ''); if (!name.trim() || !n) return toast('צריך שם ומספר'); data.contacts = [...data.contacts.filter(c => c !== old && c.number !== n), { name: name.trim(), number: n }].sort((a, b) => a.name.localeCompare(b.name, 'he')); if (old) data.favourites = data.favourites.map(f => f === old.number ? n : f); ui.contact = null; },
   'contact-remove'() { const n = ui.contact.old.number; data.contacts = data.contacts.filter(c => c.number !== n); data.favourites = data.favourites.filter(f => f !== n); ui.contact = null; },
+  'media-side'(kind) { settings.media = kind; ui.loud = false; }, 'media-folders'(kind) { Object.assign(ui, { kind, mediaTab: 'places', inside: null, mediaFind: null }); page = 'media'; },
   'media-tab'(id) { ui.mediaTab = id; ui.inside = null; }, 'media-in'(key) { ui.inside = key; }, 'media-grid'() { ui.grid = !ui.grid; }, 'media-find'() { ui.mediaFind = ui.mediaFind === null ? '' : null; }, kind(k) { ui.kind = k; ui.inside = null; ui.mediaTab = k === 'audio' ? 'all' : 'progress'; }, scan() { if (scanning) return; scanning = true; setTimeout(() => { scanning = false; paint(); }, 1500); },
   'media-star'(i) { VIDEOS[i].star = !VIDEOS[i].star; }, 'media-seen'(i) { const v = VIDEOS[i]; v.state = v.state === 'seen' ? 'new' : 'seen'; v.at = 0; },
   ...FILM,
