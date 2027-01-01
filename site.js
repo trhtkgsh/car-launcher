@@ -99,21 +99,25 @@ if (road) {
   lay();
 }
 
-// ---- The film: one large button until it plays, and links that open it at a place in it.
-const film = $('#film');
-if (film) {
+// ---- The films: one large button until it plays, and links that open the film they point at in the middle of it.
+const plays = {};
+for (const film of document.querySelectorAll('.film')) {
   const video = film.querySelector('video'), start = film.querySelector('button');
-  const play = at => {
+  plays[film.id] = at => {
     if (at != null) video.currentTime = at;
     video.play().catch(() => {});
   };
   video.controls = false;
   start.hidden = false;
-  start.addEventListener('click', () => play());
-  video.addEventListener('play', () => { start.hidden = true; video.controls = true; });
+  start.addEventListener('click', () => plays[film.id]());
+  video.addEventListener('play', () => {
+    start.hidden = true;
+    video.controls = true;
+    for (const other of document.querySelectorAll('.film video')) if (other !== video) other.pause();
+  });
   video.addEventListener('error', () => { start.hidden = false; start.querySelector('span').textContent = 'הסרטון לא נטען. ייתכן שהסינון באינטרנט חוסם אותו.'; });
-  for (const link of document.querySelectorAll('[data-film]')) link.addEventListener('click', () => play(+link.dataset.film));
 }
+for (const link of document.querySelectorAll('[data-film]')) link.addEventListener('click', () => plays[link.hash.slice(1)](+link.dataset.film));
 
 // ---- The files to download: the app, and the maps
 const size = file => `${Math.round(file.size / 1e6)} מ"ב`;
