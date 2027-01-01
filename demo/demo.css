@@ -116,6 +116,9 @@ body.bare #unit{border-radius:0}
 .over.low{inset:6px}
 /* Without room for the button, the whole map is one. */
 .whole{position:absolute;inset:0;width:100%;height:100%}
+.scrim{position:absolute;inset:0 0 0 96px}
+.nav-menu{position:absolute;top:12px;right:12px;max-height:calc(100% - 24px);display:grid;gap:8px;padding:10px;border-radius:var(--rs);background:var(--panel)}
+.nav-menu .tile span{white-space:normal;text-align:center}
 .over.through>*{pointer-events:none}
 .over.through button{pointer-events:auto}
 .turning{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;border-radius:var(--rs);background:var(--panel);overflow:hidden}

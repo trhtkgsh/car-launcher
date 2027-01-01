@@ -68,7 +68,7 @@ const passenger = { check: 'WORKS', others: false, exempt: [] };
 let settings = (bare ? null : load()) ?? DEFAULTS();
 let data = DATA();
 let page = 'home', history = [], call = null, usb = false, scanning = false;
-const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', grid: false, mediaFind: null, music: 'folders', inside: null, part: 'panels', chosen: null, message: null, loud: false, picked: {}, app: '', from: 'home', looked: false, arranging: false, asking: false };
+const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', grid: false, mediaFind: null, music: 'folders', inside: null, part: 'panels', chosen: null, message: null, loud: false, picked: {}, app: '', from: 'home', looked: false, arranging: false, asking: false, menu: false };
 const radio = { on: false, mhz: 91.1 };
 const player = { list: [], i: -1, at: 0, playing: false, shuffle: false, repeat: 'off' };
 /** The open video, and what the owner chose in the player. */
@@ -275,10 +275,11 @@ const FACES = {
     // A map of the size of a stamp shows nothing.
     if (least < 90) { turnRoom = [w, h]; return on ? `<div id="nextturn" style="height:100%">${nextTurn()}</div>` : small(w, h, 'navigation', 'פתח ניווט', 'go', 'nav'); }
     if (!roads.map) return noMap(w, h, low);
-    turnRoom = [w - (low ? 12 : 108), h < 200 ? 60 : 90, !low && h >= 240 && w >= 290];
+    const tall = h >= 300, beside = low ? 12 : tall ? 108 : 192;
+    turnRoom = [w - beside, h < 200 ? 60 : 90, !low && h >= 240 && w >= 290];
     const trip = on && w >= 280 && h >= 260 ? `<button class="card trip grow" id="trip" data-do="go" data-arg="nav" aria-label="נתוני הנסיעה">${tripCard()}</button>` : !on && !whole ? btn('פתח ניווט', 'navigation', 'go', 'primary grow', 'nav') : '';
     const other = whole || w < 280 ? '' : w < 440 || on ? only('Waze', 'traffic', 'waze', '', 'solid') : btn('Waze', 'traffic', 'waze');
-    return `<div class="map" data-map="panel" style="--car:${least < 160 ? 48 : 84}px"></div>${whole ? '<button class="whole" data-do="go" data-arg="nav" aria-label="פתח ניווט"></button>' : ''}<div class="over ${low ? 'low' : ''} ${whole ? 'through' : ''}"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow" id="nextturn">${nextTurn()}</div>${low ? '' : compass()}</div><div>${low ? '' : `<div class="credit one">© OpenStreetMap, המפה מתאריך ${roads.picture}</div>`}<div class="row" style="gap:8px;align-items:flex-end">${trip}${other}</div></div></div>`;
+    return `<div class="map" data-map="panel" style="--car:${least < 160 ? 48 : 84}px"></div>${whole ? '<button class="whole" data-do="go" data-arg="nav" aria-label="פתח ניווט"></button>' : ''}<div class="over ${low ? 'low' : ''} ${whole ? 'through' : ''}"><div class="row" style="gap:8px;align-items:flex-start"><div class="grow" id="nextturn">${nextTurn()}</div>${low ? '' : `<div style="display:flex;gap:8px;flex-direction:${tall ? 'column' : 'row'}">${compass()}${only(ui.menu ? 'סגירת התפריט' : 'כל כפתורי הניווט', ui.menu ? 'close' : 'more', 'menu', '', 'solid')}</div>`}</div><div>${low ? '' : `<div class="credit one">© OpenStreetMap, המפה מתאריך ${roads.picture}</div>`}<div class="row" style="gap:8px;align-items:flex-end">${trip}${other}</div></div></div>${ui.menu && !low && page === 'home' ? navMenu(w - beside - 12, on && tall) : ''}`;
   },
   clock(w, h) { return CLOCK_FACES[flat(w, h) ? 'FLAT' : settings.look.clock](w, h, shownDates(), settings.date.beside); },
   speed(w, h) {
@@ -335,6 +336,20 @@ function fitting(all, room) {
   return (all.includes('apps') ? all : [...all, 'apps']).filter(id => kept.includes(id));
 }
 
+/** The buttons of the navigation screen that mean something now, over the map panel. What needs room opens there. */
+function navMenu(w, below) {
+  const n = drive.nav, t = n.target, B = [], add = (text, name, act, arg = '', kind = 'in') => B.push(tile(text, name, act, kind, arg));
+  if (n.stage === 'DRIVING') { add(n.sound ? 'הקראה פועלת' : 'מושתק', n.sound ? 'volume' : 'volume_off', 'sound'); add('סיום', 'close', 'menu-do', 'nav-stop'); }
+  else if (n.stage === 'ARRIVED') add('סגירה', 'done', 'menu-do', 'nav-stop');
+  else if (n.stage !== 'IDLE') { add('התחל', 'navigation', 'menu-do', 'nav-go'); add('ביטול', 'close', 'menu-do', 'nav-stop'); add('שמור כבית', 'home', 'keep', 'home', n.home === t ? 'on' : 'in'); add('שמור כעבודה', 'work', 'keep', 'work', n.work === t ? 'on' : 'in'); }
+  else {
+    add('לאן?', 'search', 'go', 'nav');
+    if (n.home) add('הביתה', 'home', 'menu-plan', drive.places.indexOf(n.home)); if (n.work) add('לעבודה', 'work', 'menu-plan', drive.places.indexOf(n.work));
+    add('תדלוק', 'fuel', 'menu-quick', 'FUEL'); add('חניה', 'parking', 'menu-quick', 'PARKING'); add('בתי כנסת', 'synagogue', 'menu-quick', 'SYNAGOGUE'); add('מפות', 'download', 'maps'); add('אפליקציה אחרת', 'apps', 'elsewhere', 'ניווט אחר');
+  }
+  add('Waze', 'traffic', 'waze'); if (ui.log) add('סימון תקלה בלוג', 'flag', 'menu-do', 'mark');
+  return `<div class="scrim" data-do="menu"></div><div class="nav-menu scroll" style="width:${w}px;${below ? 'top:110px;max-height:calc(100% - 122px);' : ''}grid-template-columns:repeat(${Math.max(1, Math.min(4, Math.floor(w / 120)))},1fr)">${B.join('')}</div>`;
+}
 const compass = () => `<button class="icon-btn solid" data-do="turns" aria-label="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}" title="${drive.turns ? 'הצפון למעלה' : 'המפה מסתובבת עם הרכב'}"><span id="needle" class="${drive.turns ? 'accent' : ''}" style="display:flex">${icon('compass')}</span></button>`;
 /** The turn and the way to it come first, and the name of the road only where it fits. */
 function nextTurn() {
@@ -730,6 +745,7 @@ let photo = null, spoken = null, before = 'home';
 const backdrop = () => { const l = settings.look, image = l.background === 'photo' ? photo : l.background === 'plain' ? null : picture(l.background, dark(), hues(), 1280); return image ? `<div class="backdrop photo" style="background-image:url(${image})"></div>` : ''; };
 const hues = () => { const c = colours(dark(), settings.look.accent, 1, settings.look.shell); return { bg: c['--bg'], accent: c['--accent'], text: c['--text'] }; };
 function paint() {
+  if (page !== 'home' || waze.open) ui.menu = false;
   const l = settings.look, over = page === 'home' && l.background !== 'plain', vars = colours(dark(), l.accent, over ? l.opacity / 100 : 1, l.shell), [, big, small] = CORNERS[l.corners];
   for (const [k, v] of Object.entries({ ...vars, '--r': big + 'px', '--rs': small + 'px', '--frame': { NONE: '0px solid', LINE: '2px solid color-mix(in srgb,var(--muted) 45%,transparent)', ACCENT: '2px solid var(--accent)' }[l.frame] })) unit.style.setProperty(k, v);
   if (before === 'video' && page !== 'video' && !page.startsWith('video')) leaveVideo();
@@ -912,6 +928,7 @@ const DO = {
   arranging(on) { ui.arranging = !!on; }, grouping() { change({ grouped: !settings.grouped }); },
   volume(by) { volume.level = clamp(volume.level + +by, 0, volume.max); volume.muted = false; stay(); }, silence() { volume.muted = !volume.muted; stay(); }, loud() { ui.loud = true; stay(); },
   'app-clear'() { ui.app = ''; },
+  menu() { ui.menu = !ui.menu; }, 'menu-do'(act) { ui.menu = false; DO[act](); }, 'menu-plan'(i) { DO.plan(i); DO.go('nav'); }, 'menu-quick'(k) { DO.go('nav'); ui.where = ''; ui.quick = k; },
   plan(i) { ui.where = ''; ui.quick = null; drive.plan(drive.places[i]); }, 'nav-go'() { drive.go(); }, 'nav-stop'() { drive.stop(); }, quick(k) { ui.quick = ui.quick === k ? null : k; ui.where = ''; }, 'where-clear'() { ui.where = ''; },
   keep(which) { drive.nav[which] = drive.nav[which] === drive.nav.target ? null : drive.nav.target; }, sound() { drive.nav.sound = !drive.nav.sound; if (drive.nav.sound) drive.say(drive.nav.progress?.step.text ?? ''); },
   maps() { ui.from = page; ui.looked = false; page = 'maps'; },
