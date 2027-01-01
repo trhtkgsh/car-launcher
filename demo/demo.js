@@ -68,11 +68,11 @@ const passenger = { check: 'WORKS', others: false, exempt: [] };
 let settings = (bare ? null : load()) ?? DEFAULTS();
 let data = DATA();
 let page = 'home', history = [], call = null, usb = false, scanning = false;
-const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', grid: false, mediaFind: null, music: 'folders', inside: null, part: 'panels', chosen: null, message: null, loud: false, app: '', from: 'home', looked: false, arranging: false, asking: false };
+const ui = { tab: 'fav', typed: '', missed: false, find: '', contact: null, station: null, where: '', quick: null, mediaTab: 'progress', kind: 'video', grid: false, mediaFind: null, music: 'folders', inside: null, part: 'panels', chosen: null, message: null, loud: false, picked: {}, app: '', from: 'home', looked: false, arranging: false, asking: false };
 const radio = { on: false, mhz: 91.1 };
 const player = { list: [], i: -1, at: 0, playing: false, shuffle: false, repeat: 'off' };
 /** The open video, and what the owner chose in the player. */
-const film = { i: -1, playing: false, small: false, x: 0, y: 0, library: true, controls: 0, locked: false, sheet: null, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'window', told: null };
+const film = { i: -1, playing: false, small: false, x: 0, y: 0, library: true, controls: 0, locked: false, sheet: null, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'sound', told: null };
 /** The maps and the launcher itself: what is installed, and what the search for something newer is doing. */
 const roads = { map: true, picture: '21.12.2026', nav: '21.12.2026', state: 'idle', percent: 0, timer: 0, app: 'idle' }, NEWER = '24.12.2026';
 /** The launcher's own list of what is new, from the version that is shown here and back. */
@@ -185,13 +185,15 @@ function volumeRow(w, h) {
   const one = (label, name, act, arg, width, kind = '', id = '') => `<button ${id} class="key ${kind}" style="flex:${width ? `none;width:${width}px` : 1}" aria-label="${label}" title="${label}" data-do="${act}" data-arg="${arg}">${icon(name, size)}</button>`;
   const speaker = width => one(volume.muted ? 'ביטול ההשתקה' : 'השתקה', off ? 'volume_off' : 'volume', 'silence', '', width, volume.muted ? 'muted' : 'accent', 'id="speaker"');
   const less = width => one('חלש יותר', 'minus', 'volume', -1, width), more = width => one('חזק יותר', 'plus', 'volume', 1, width);
-  return `<div class="keyrow volume" dir="ltr">${w < 150 ? less() + (w >= 100 ? speaker() : '') + more() : `${w >= 260 ? speaker(k * 0.8) : ''}${less(k * 0.9)}<input id="volume" type="range" min="0" max="${volume.max}" value="${volume.muted ? 0 : volume.level}" aria-label="עוצמת השמע">${more(k * 0.9)}`}</div>`;
+  return `<div class="keyrow volume" dir="ltr">${w < 150 ? less() + (w >= 100 ? speaker() : '') + more() : `${w >= 230 ? speaker(k * 0.8) : ''}${less(k * 0.9)}<input id="volume" type="range" min="0" max="${volume.max}" value="${volume.muted ? 0 : volume.level}" aria-label="עוצמת השמע">${more(k * 0.9)}`}</div>`;
 }
 const about = v => v.at ? `המשך מ־${minutes(v.at)}` : 'סרטון חדש';
+/** What is offered to go on with, but [open]. */
+const offered = open => VIDEOS.find(x => x !== open && x.state === 'progress' && reachable(x)) ?? VIDEOS.find(x => x !== open && x.state === 'new' && reachable(x));
 const still = v => `<img src="${picture(v.film, false, HUES)}" alt="">`;
 const playWith = v => `data-do="play-video" data-arg="${VIDEOS.indexOf(v)}"`;
 /** The file to go on with, in one row. */
-const offer = (v, w, h) => `<button class="offer" style="flex:none;height:${h}px" ${playWith(v)}>${w >= 230 ? `<span class="shot" style="height:${clamp(h - 12, 24, 56)}px">${still(v)}<span>${icon('play', 26)}</span></span>` : `<span class="accent">${icon('play', 28)}</span>`}<span class="grow">${fitted(v.name, w - (w >= 230 ? 40 + clamp(h - 12, 24, 56) * 1.4 : 68))}${h >= 72 ? `<span class="muted one" style="display:block">${about(v)}</span>` : ''}</span></button>`;
+const offer = (v, w, h, act) => `<button class="offer" style="flex:none;height:${h}px" ${act}>${w >= 230 ? `<span class="shot" style="height:${clamp(h - 12, 24, 56)}px">${v.film ? still(v) : ''}<span>${icon('play', 26)}</span></span>` : `<span class="accent">${icon('play', 28)}</span>`}<span class="grow">${fitted(v.name ?? v.title, w - (w >= 230 ? 40 + clamp(h - 12, 24, 56) * 1.4 : 68))}${h >= 72 ? `<span class="muted one" style="display:block">${v.film ? about(v) : v.artist}</span>` : ''}</span></button>`;
 /** What played when the panel was last drawn, so that only something that begins brings its tab up. */
 let heard = null;
 /** The chosen tab is one surface with what is under it, and the others lie lower. */
@@ -200,6 +202,12 @@ function mediaTabs(w, h, chosen, plays) {
   const tab = (kind, name, picture_, count) => `<button role="tab" aria-selected="${kind === chosen}" class="${kind === chosen ? 'on' : ''}" data-do="media-side" data-arg="${kind}" aria-label="${name}${count ? `, ${count} חדשים` : ''}${kind === plays ? ', מתנגן עכשיו' : ''}">${icon(picture_, 28)}${wide_ ? fitted(name, each - (count ? 18 : 0)) + (count ? `<small>${count}</small>` : '') : ''}${kind === plays ? '<i></i>' : ''}</button>`;
   return `<div class="tabs2" role="tablist" style="height:${h}px">${tab('video', 'וידאו', 'video', fresh)}${tab('audio', 'מוזיקה', 'song', 0)}${key(chosen === 'video' ? 'תיקיות הווידאו' : 'תיקיות המוזיקה', 'folder', 'media-folders', chosen, wide_ ? 'style="flex:.6"' : '')}</div>`;
 }
+/** Which rows the bottom of the panel has: in a wide one the volume stands beside the buttons, and in a low one a button opens it. */
+function mediaRows(w, h) {
+  const together = w >= 500, own = h >= 320 && !together, placed = h >= (together ? 280 : 400), row = Math.min(76, h * (own ? 0.2 : 0.34));
+  return { together, own, placed, row, bottom: row * (own ? 2 : 1) + (placed ? 52 : 0) };
+}
+const mediaFiles = kind => kind === 'video' ? VIDEOS.filter(reachable) : songs();
 function mediaFace(w, h) {
   const v = shownFilm(), s = now(), high = part => `style="flex:none;height:${part}px"`, plays = v && film.playing ? 'video' : s && player.playing ? 'audio' : null;
   if (plays && plays !== heard) settings.media = plays;
@@ -208,9 +216,9 @@ function mediaFace(w, h) {
   // An open video that is paused gives way to a song that plays.
   const kind = !tiny ? settings.media : v && plays !== 'audio' ? 'video' : 'audio';
   const main = kind === 'video'
-    ? v && { title: v.name, line: v.folder, part: v.at / v.length, playing: film.playing, open: 'data-do="open-video"', keys: ['video-previous', 'panel-video', 'video-next'], art: still(v) }
-    : s && { title: s.title, line: s.artist, part: s.folder === 'שיעורים' ? player.at / s.length : null, playing: player.playing, open: 'data-do="go" data-arg="music"', keys: ['previous', 'toggle', 'next'], art: icon('song', 60) };
-  const waits = kind === 'audio' && !tiny ? null : VIDEOS.find(x => x !== v && x.state === 'progress' && reachable(x)) ?? VIDEOS.find(x => x !== v && x.state === 'new' && reachable(x));
+    ? v && { title: v.name, line: v.folder, playing: film.playing, open: 'data-do="open-video"', keys: ['video-previous', 'panel-video', 'video-next'], art: still(v) }
+    : s && { title: s.title, line: s.artist, playing: player.playing, open: 'data-do="go" data-arg="music"', keys: ['previous', 'toggle', 'next'], art: icon('song', 60) };
+  const waits = kind === 'audio' && !tiny ? null : offered(v);
   const back = () => key('הקודם', 'step_back', main.keys[0]), next = () => key('הבא', 'step_forward', main.keys[2]), play = () => key(main.playing ? 'השהיה' : 'ניגון', main.playing ? 'pause' : 'play', main.keys[1], '', '', 'main');
   const loudKey = (more = '') => key('עוצמת השמע', 'volume', 'loud', '', more);
   if (tiny) {
@@ -225,20 +233,27 @@ function mediaFace(w, h) {
     }
     return `<div class="keyrow" dir="ltr"><div dir="rtl" style="width:${rest}px;height:100%">${inner}</div>${sound ? loudKey(one) : ''}</div>`;
   }
-  const row = Math.min(76, h * 0.34), tabs = mediaTabs(w, row, kind, plays);
-  // The bar has a row of its own in a high panel, and where nothing plays. Otherwise it comes up in the place of the buttons.
-  const bar = h >= 400 || !main, loudness = bar ? `<div class="lit" ${high(row)}>${volumeRow(w, row)}</div>` : '';
+  const { together, own, placed, row, bottom } = mediaRows(w, h), room = h - row - bottom, tabs = mediaTabs(w, row, kind, plays);
+  // Where nothing is open, back and forward look for another file, and only the button of playing starts it.
+  const all = mediaFiles(kind), found = all[ui.picked[kind]] ?? waits, playIt = found && (kind === 'video' ? playWith(found) : `data-do="panel-song" data-arg="${SONGS.indexOf(found)}"`);
+  let face;
   if (!main) {
-    const room = h - row * 2, choose = kind === 'video' ? ['video', 'בחירת סרטון', 'go', 'media'] : ['song', 'בחירת שיר', 'go', 'music'];
-    const quiet = !waits ? small(w, room, ...choose) : room < 290 ? offer(waits, w, room) : `<button class="wait" ${playWith(waits)}><span class="shot" style="height:${Math.min((w - 28) * 9 / 16, room - 128)}px">${still(waits)}<span>${icon('play', 26)}</span></span><span class="one">${waits.name}</span><span class="muted one">${about(waits)}</span>${waits.at ? progress(waits.at / waits.length) : ''}</button>`;
-    return `<div class="column">${tabs}<div style="flex:1;min-height:0;display:flex;flex-direction:column">${quiet}</div>${loudness}</div>`;
+    const choose = kind === 'video' ? ['video', 'בחירת סרטון', 'go', 'media'] : ['song', 'בחירת שיר', 'go', 'music'];
+    face = !found ? small(w, room, ...choose) : room < 180 ? offer(found, w, room, playIt)
+      : `<button class="wait" ${playIt}><span class="shot" style="height:${Math.min((w - 28) * 9 / 16, room - 112)}px">${found.film ? still(found) : ''}<span>${icon('play', 26)}</span></span><span class="one">${found.name ?? found.title}</span><span class="muted one">${found.film ? about(found) : found.artist}</span></button>`;
+  } else {
+    const art = clamp(room - 12, 24, 72), names = `${fitted(main.title, w - (room >= 180 || w < 230 ? 28 : 28 + 14 + art))}${room >= 72 ? `<span class="muted one">${main.line}</span>` : ''}`;
+    face = room >= 180 ? `<button class="playing" ${main.open}><span class="art" style="--art:${room - 120}px">${main.art}</span>${names}</button>`
+      : `<button class="playing beside" style="padding:${room < 96 ? 4 : 14}px 14px" ${main.open}>${w >= 230 ? `<span class="art" style="--art:${art}px">${main.art.replaceAll('60px', `${art / 2}px`)}</span>` : ''}<span class="names">${names}</span></button>`;
   }
-  const offers = waits && h >= 76 * 4, louder = ui.loud && !bar, room = h - row * (2 + (offers ? 1 : 0) + (bar ? 1 : 0)), art = clamp(room - 12, 24, 72);
-  const names = `${fitted(main.title, w - (room >= 180 || w < 230 ? 28 : 28 + 14 + art))}${room >= 72 ? `<span class="muted one">${main.line}</span>` : ''}`, line = main.part === null ? '' : progress(main.part).replace('<i', '<i id="mediabar"');
-  const face = room >= 180 ? `<button class="playing" ${main.open}><span class="art" style="--art:${room - (line ? 134 : 120)}px">${main.art}</span>${names}${line}</button>`
-    : `<button class="playing beside" style="padding:${room < 96 ? 4 : 14}px 14px" ${main.open}>${w >= 230 ? `<span class="art" style="--art:${art}px">${main.art.replaceAll('60px', `${art / 2}px`)}</span>` : ''}<span class="names">${names}</span></button>`;
-  const keys = louder ? `<div class="lit">${volumeRow(w, row)}</div>` : `<div class="keyrow" dir="ltr">${bar || w >= 190 ? back() : ''}${play()}${next()}${bar ? '' : loudKey()}</div>`;
-  return `<div class="column">${tabs}${face}<div ${high(row)}>${keys}</div>${loudness}${offers ? offer(waits, w, row) : ''}</div>`;
+  // The bottom is the same on both tabs, whether something plays or not. What cannot be done stays in its place, dimmed.
+  const beside = !own && !together, row_ = main && kind === 'video' ? VIDEOS.filter(x => x.folder === v.folder) : null, can = by => main ? !row_ || row_.at(by > 0 ? -1 : 0) !== v : all.length > 0;
+  const step = (label, name, i, by) => key(label, name, main ? main.keys[i] : 'media-look', by, can(by) ? '' : 'disabled');
+  const start_ = main ? play() : `<button class="key main" aria-label="ניגון" title="ניגון" ${playIt || (all.length ? `data-do="panel-song" data-arg="${SONGS.indexOf(all[0])}"` : 'disabled')}>${icon('play')}</button>`;
+  const keys = ui.loud && beside ? volumeRow(w, row) : `<div class="keyrow" dir="ltr">${!beside || w >= 190 ? step('הקודם', 'step_back', 0, -1) : ''}${start_}${step('הבא', 'step_forward', 2, 1)}${beside ? loudKey() : ''}${together ? `<div style="flex:none;width:${w * 0.54}px">${volumeRow(w * 0.54, row)}</div>` : ''}</div>`;
+  const file = main ? kind === 'video' ? v : s : found, at = main && kind === 'audio' ? player.at : file?.at ?? 0, length = file?.length ?? 0, time = (id, t) => w >= 230 ? `<span ${id}>${length ? minutes(t) : '–'}</span>` : '';
+  const where = placed ? `<div class="place" dir="ltr">${time('id="placed"', at)}${main ? `<input id="place" type="range" min="0" max="${length}" value="${at}" aria-label="המקום בקובץ">` : `<div>${progress(length ? at / length : 0)}</div>`}${time('', length)}</div>` : '';
+  return `<div class="column">${tabs}<div style="flex:1;min-height:0;display:flex;flex-direction:column">${face}</div><div class="lit" ${high(bottom)}>${where}<div style="height:${row}px">${keys}</div>${own ? `<div style="height:${row}px">${volumeRow(w, row)}</div>` : ''}</div></div>`;
 }
 
 const busy = text => `<span class="row busy"><span class="spinning accent">${icon('refresh')}</span>${text}</span>`;
@@ -338,7 +353,7 @@ const tripCard = () => { const p = drive.nav.progress, r = drive.nav.route; retu
 const HUES = { bg: '#0d1117', accent: '#f0a83a', text: '#f2f4f7' };
 const SCREENS = {
   home: () => `<div id="grid">${settings.layout.map(p => panel(p)).join('')}</div>`, edit: editScreen, apps: appsScreen,
-  nav: navScreen, own: ownScreen, maps: mapsScreen, check: checkScreen, exempt: exemptScreen, about: aboutScreen, guide: guideScreen, waze: () => wazeFace(true), music: musicScreen, radio: radioScreen, phone: phoneScreen, media: mediaScreen, video: videoScreen, 'video-settings': videoSettings,
+  nav: navScreen, own: ownScreen, maps: mapsScreen, check: checkScreen, exempt: exemptScreen, about: aboutScreen, log: logScreen, guide: guideScreen, waze: () => wazeFace(true), music: musicScreen, radio: radioScreen, phone: phoneScreen, media: mediaScreen, video: videoScreen, 'video-settings': videoSettings,
   settings: () => `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow">הגדרות</span></div><div class="empty">ברכב נפתח כאן מסך ההגדרות של המכשיר עצמו.</div>`,
 };
 
@@ -444,11 +459,11 @@ function navScreen() {
     side = `<div class="card"><div class="row"><span class="accent">${icon(KIND[t.kind] ?? 'flag')}</span><div class="grow"><div class="big">${esc(t.name || 'תדלוק')}</div><div class="muted">${esc(t.detail)}</div></div></div>${n.stage === 'ARRIVED' ? `<div class="accent">הגעת ליעד</div>${btn('סגירה', 'done', 'nav-stop', 'primary wide')}` : `<div class="row" style="justify-content:space-between"><b style="font-size:40px;font-weight:600">${timeText(r.time.at(-1))}</b><span style="text-align:end"><div>${kmText(r.at.at(-1))}</div><div class="muted">הגעה ב־${clockAt(r.time.at(-1))}</div></span></div><div class="row" style="gap:8px">${btn('התחל', 'navigation', 'nav-go', 'primary grow')}${btn('Waze', 'traffic', 'waze', 'in grow')}</div><div class="row" style="gap:8px">${tile('ביטול', 'close', 'nav-stop', 'in')}${tile('שמור כבית', 'home', 'keep', n.home === t ? 'on' : 'in', 'home')}${tile('שמור כעבודה', 'work', 'keep', n.work === t ? 'on' : 'in', 'work')}</div>`}</div>`;
   } else {
     const found = ui.quick ? drive.nearest(ui.quick) : ui.where.trim() ? drive.search(ui.where) : null;
-    side = `${driving() ? notDriver('wide') : `<div class="field" style="border-radius:var(--r);padding-left:0"><span class="accent">${icon('search')}</span><input id="where" class="big" placeholder="לאן?" aria-label="לאן?" autocomplete="off" value="${esc(ui.where)}">${ui.where ? only('מחיקה', 'close', 'where-clear') : ''}</div>`}
+    side = `<div class="row" style="gap:8px">${only('בית', 'home', 'home', '', 'solid')}${driving() ? notDriver('grow') : `<div class="field grow" style="border-radius:var(--r);padding-left:0;min-width:0"><span class="accent">${icon('search')}</span><input id="where" class="big" placeholder="לאן?" aria-label="לאן?" autocomplete="off" value="${esc(ui.where)}">${ui.where ? only('מחיקה', 'close', 'where-clear') : ''}</div>`}</div>
 <div class="row" style="gap:8px">${[['FUEL', 'תדלוק', 'fuel'], ['PARKING', 'חניה', 'parking'], ['SYNAGOGUE', 'בתי כנסת', 'synagogue']].map(([k, name, i]) => tile(name, i, 'quick', ui.quick === k ? 'on' : '', k)).join('')}</div>
-${found ? (found.length ? rows(found) : '<div class="card muted">לא נמצא. בהדגמה יש יעדים בירושלים בלבד, למשל: יפו, רחביה, הכותל.</div>') : `${n.home || n.work ? `<div class="row" style="gap:8px">${n.home ? btn('הביתה', 'home', 'plan', 'grow', drive.places.indexOf(n.home)) : ''}${n.work ? btn('לעבודה', 'work', 'plan', 'grow', drive.places.indexOf(n.work)) : ''}</div>` : ''}${rows(n.recent.length ? n.recent : drive.places.filter(p => !['FUEL', 'PARKING', 'SYNAGOGUE'].includes(p.kind)).slice(0, 6))}<div class="row" style="gap:8px">${tile('חזרה', 'back', 'home')}${tile('מפות', 'download', 'maps')}${tile('אפליקציה אחרת', 'apps', 'elsewhere', '', 'ניווט אחר')}</div>`}`;
+${found ? (found.length ? rows(found) : '<div class="card muted">לא נמצא. בהדגמה יש יעדים בירושלים בלבד, למשל: יפו, רחביה, הכותל.</div>') : `${n.home || n.work ? `<div class="row" style="gap:8px">${n.home ? btn('הביתה', 'home', 'plan', 'grow', drive.places.indexOf(n.home)) : ''}${n.work ? btn('לעבודה', 'work', 'plan', 'grow', drive.places.indexOf(n.work)) : ''}</div>` : ''}${rows(n.recent.length ? n.recent : drive.places.filter(p => !['FUEL', 'PARKING', 'SYNAGOGUE'].includes(p.kind)).slice(0, 6))}<div class="row" style="gap:8px">${tile('מפות', 'download', 'maps')}${tile('אפליקציה אחרת', 'apps', 'elsewhere', '', 'ניווט אחר')}</div>`}`;
   }
-  return `<div class="grow" style="position:relative;border-radius:var(--r);overflow:hidden;background:var(--panel)"><div class="map" data-map="full"></div><div class="side">${side}</div><div style="position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:12px">${compass()}${drive.following ? '' : only('חזרה למיקום שלי', 'position', 'center', '', 'solid')}</div>${drive.live ? '' : `<span class="tag muted" style="position:absolute;bottom:12px;left:12px">${icon('position')}אין קליטת GPS</span>`}</div>`;
+  return `<div class="grow" style="position:relative;border-radius:var(--r);overflow:hidden;background:var(--panel)"><div class="map" data-map="full"></div><div class="side">${side}</div><div style="position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:12px">${compass()}${drive.following ? '' : only('חזרה למיקום שלי', 'position', 'center', '', 'solid')}${ui.log ? only('סימון תקלה בלוג', 'flag', 'mark', '', 'solid') : ''}</div>${drive.live ? '' : `<span class="tag muted" style="position:absolute;bottom:12px;left:12px">${icon('position')}אין קליטת GPS</span>`}</div>`;
 }
 
 const pageTitle = (name, back, end = '') => `<div class="row">${btn('חזרה', 'back', 'open', '', back)}<span class="big grow" style="padding:0 8px">${name}</span>${end}</div>`;
@@ -457,8 +472,8 @@ const CHECKS = { WORKS: 'פועלת', RIDE: 'מבוטלת עד כיבוי הרכ
 function ownScreen() {
   const s = roads.state, fresh = s === 'load' ? `מוריד: <span data-percent>${roads.percent}%</span>` : s === 'offer' ? 'יש מפות חדשות' : '';
   const doors = [['עיצוב', 'palette', 'פנלים, קיצורים, צבעים, רקע ושעון', 'go', 'edit'], ['עדכונים', 'download', fresh || `גרסה ${version()}`, 'maps', ''], ['בדיקת נסיעה', 'passenger', CHECKS[passenger.check], 'open', 'check'],
-    ['נגן הווידאו', 'video', 'כתוביות, מהירות וחלון קטן', 'open', 'video-settings'], ['בחירת רדיו', 'radio', 'איזו אפליקציה היא הרדיו', 'elsewhere', 'בחירת רדיו'], ['בדיקת GPS', 'satellite', 'עוצמת הקליטה והקלטת נסיעה', 'elsewhere', 'בדיקת GPS'],
-    ['מדידת ביצועים', 'gauge', 'כמה חלק המסך פועל, על מסך הבית', 'elsewhere', 'מדידת ביצועים'], ['דוח רדיו וטלפון', 'save', 'קובץ לאיתור תקלות, בתיקיית Download', 'elsewhere', 'דוח רדיו וטלפון'], ['אודות', 'notice', 'פרטיות, רכיבים ורישיונות', 'open', 'about']];
+    ['נגן הווידאו', 'video', 'כתוביות, מהירות, רקע וחלון צף', 'open', 'video-settings'], ['בחירת רדיו', 'radio', 'איזו אפליקציה היא הרדיו', 'elsewhere', 'בחירת רדיו'], ['בדיקת GPS', 'satellite', 'עוצמת הקליטה והקלטת נסיעה', 'elsewhere', 'בדיקת GPS'],
+    ['מדידת ביצועים', 'gauge', 'כמה חלק המסך פועל, על מסך הבית', 'elsewhere', 'מדידת ביצועים'], ['לוג ודוחות', 'save', 'רישום של כל המערכת, לאיתור תקלות', 'open', 'log'], ['אודות', 'notice', 'פרטיות, רכיבים ורישיונות', 'open', 'about']];
   return `<div class="row">${btn('בית', 'home', 'home')}<span class="big grow" style="padding:0 8px">הגדרות אפליקציה</span>${btn('סרטון הסבר', 'play', 'open', '', 'guide')}</div>
 <div class="doors">${doors.map(([name, i, about_, act, arg]) => `<button data-do="${act}" data-arg="${arg}"><span class="accent">${icon(i, 48)}</span><span class="grow"><span class="big">${name}</span><span class="${name === 'עדכונים' && fresh ? 'accent' : 'muted'}">${about_}</span></span></button>`).join('')}</div>`;
 }
@@ -468,9 +483,17 @@ function checkScreen() {
   const names = passenger.exempt.map(id => APPS[id][0]).join(', '), works = passenger.others && passenger.check !== 'WORKS';
   return `${pageTitle('בדיקת נסיעה', 'own')}<div class="scroll grow pages">
 <div class="card"><span>כשהיא פועלת, הסרטים, ההקלדה והעיצוב סגורים בזמן נסיעה.</span><div class="trio">${Object.entries(CHECKS).map(([id, name]) => `<button class="one ${passenger.check === id ? 'on' : ''}" data-do="check" data-arg="${id}">${name}</button>`).join('')}</div><span class="muted">הביטול מיועד לנוסע. הנהג לא צופה ולא מקליד בנסיעה.</span></div>
-<div class="card"><button class="row" role="switch" aria-checked="${passenger.others}" data-do="others"><span class="grow"><span style="display:block">גם באפליקציות אחרות</span><span class="muted">הן מקבלות את המיקום האמיתי עם מהירות 0. הניווט ומד המהירות של מסך הרכב לא משתנים.</span></span>${pill(passenger.others)}</button>
+<div class="card"><button class="row" role="switch" aria-checked="${passenger.others}" data-do="others"><span class="grow"><span style="display:block">גם באפליקציות אחרות</span><span class="muted">הן מקבלות את המיקום האמיתי עם מהירות 0. הניווט ומד המהירות של מסך הרכב לא משתנים. כשהניווט של מסך הרכב פועל ונמצא על המסך, גם הן מקבלות מהירות אמיתית, כדי שהקליטה לא תיפגע.</span></span>${pill(passenger.others)}</button>
 ${works ? `<div class="row"><span class="accent" style="display:flex">${icon(drive.live ? 'done' : 'satellite')}</span>${drive.live ? 'פועל. האפליקציות האחרות מקבלות מהירות 0.' : 'ממתין לקליטת GPS'}</div>` : ''}
 ${passenger.others ? `<div class="row"><span class="grow"><span style="display:block">מהירות אמיתית כשהן על המסך</span><span class="muted">${names || 'לא נבחרו אפליקציות'}</span></span>${btn('בחירת אפליקציות', 'apps', 'open', 'in', 'exempt')}</div>` : ''}</div></div>`;
+}
+/** In the car it writes down everything; here only the page itself is shown. */
+function logScreen() {
+  const line = (name, note, end) => `<div class="card"><div class="row"><span class="grow"><span class="big" style="display:block">${name}</span><span class="muted">${note}</span></span>${end}</div></div>`;
+  return `${pageTitle('לוג ודוחות', 'own')}<div class="scroll grow pages">
+<div class="card"><div class="row"><span class="${ui.log ? 'accent' : 'muted'}" style="display:flex">${icon('list', 44)}</span><span class="grow"><span class="big" style="display:block">${ui.log ? 'הלוג פועל' : 'הלוג כבוי'}</span><span class="muted">${ui.log ? 'נרשמו 0.1 מ״ב' : 'נרשמו 0.0 מ״ב'}</span></span>${btn(ui.log ? 'עצירה' : 'הפעלה', ui.log ? 'pause' : 'play', 'log', ui.log ? 'in' : 'primary')}${ui.log ? btn('שמירה לקובץ', 'save', 'elsewhere', 'primary', 'שמירת הלוג') : ''}</div><span class="muted">נרשמים הניווט והמיקומים, הקליטה, הרדיו, הטלפון, הנגנים, המפה, הזיכרון והתקלות. בלי שמות, מספרי טלפון ושמות קבצים. הלוג ממשיך גם אחרי כיבוי הרכב, ונשאר במכשיר עד ששומרים אותו.</span></div>
+${ui.log ? line('סימון תקלה', 'נגיעה אחת רושמת שעכשיו משהו לא בסדר. אותו כפתור נמצא גם על המפה במסך הניווט, כל עוד הלוג פועל.', btn('סימון', 'flag', 'mark', 'in')) : ''}
+${line('דוח רדיו וטלפון', 'קובץ עם תוכנות היצרן, לאיתור תקלות ברדיו ובטלפון. גדול יותר מהלוג.', btn('שמירת הדוח', 'save', 'elsewhere', 'in', 'דוח רדיו וטלפון'))}</div>`;
 }
 /** The apps for which the true speed comes back while they are on the screen. */
 function exemptScreen() {
@@ -584,7 +607,7 @@ ${ui.mediaFind !== null ? `<label class="field">${icon('search')}<input id="mfin
 
 // ---- The video player. The films are drawn, and there is no sound.
 
-const AFTER = { window: 'חלון קטן', sound: 'השמע ממשיך', pause: 'השהיה' }, FILE_LOOP = { off: 'ללא', one: 'הקובץ', all: 'התיקייה' }, TEXTS = { off: 'ללא כתוביות', he: 'עברית', en: 'אנגלית' }, SOUNDS = ['עברית', 'אנגלית'], TINTS = { '#ffffff': 'לבן', '#ffeb3b': 'צהוב', '#ffa726': 'כתום', '#69f0ae': 'ירוק', '#40c4ff': 'תכלת' };
+const AFTER = { window: 'חלון צף', sound: 'ניגון ברקע', pause: 'השהיה' }, FILE_LOOP = { off: 'ללא', one: 'הקובץ', all: 'התיקייה' }, TEXTS = { off: 'ללא כתוביות', he: 'עברית', en: 'אנגלית' }, SOUNDS = ['עברית', 'אנגלית'], TINTS = { '#ffffff': 'לבן', '#ffeb3b': 'צהוב', '#ffa726': 'כתום', '#69f0ae': 'ירוק', '#40c4ff': 'תכלת' };
 const queue = () => VIDEOS.filter(v => v.folder === shownFilm()?.folder && reachable(v)).sort((a, b) => a.name.localeCompare(b.name, 'he', { numeric: true }));
 const beside = by => { const all = queue(); return all[all.indexOf(shownFilm()) + by]; };
 function openVideo(i, library) {
@@ -599,8 +622,10 @@ function closeVideo() { Object.assign(film, { i: -1, playing: false, small: fals
 function leaveVideo() {
   Object.assign(film, { sheet: null, locked: false });
   if (!film.playing) return;
-  if (film.leaving === 'window') film.small = true;
-  if (film.leaving === 'pause') film.playing = false;
+  const how = film.behind ? 'sound' : film.small ? 'window' : film.leaving;
+  film.behind = false;
+  if (how === 'window') film.small = true;
+  if (how === 'pause') film.playing = false;
 }
 function stepVideo(by) {
   const next = beside(by);
@@ -621,7 +646,8 @@ const FILM = {
   'video-toggle'() { film.playing = !film.playing; if (film.playing) player.playing = radio.on = false; film.controls = Date.now(); },
   'video-next'() { stepVideo(1); }, 'video-previous'() { stepVideo(-1); },
   'video-skip'(s) { const v = shownFilm(); v.at = Math.max(0, Math.min(v.length - 1, v.at + +s)); film.controls = Date.now(); say(s > 0 ? '+10' : '-10', s > 0 ? 'skip_forward' : 'skip_back'); },
-  'video-close'() { closeVideo(); }, 'video-back'() { page = film.library ? 'media' : 'home'; closeVideo(); }, 'video-window'() { page = film.library ? 'media' : 'home'; film.small = true; },
+  'video-close'() { closeVideo(); }, 'video-back'() { page = film.library ? 'media' : 'home'; if (!film.playing) closeVideo(); }, 'video-window'() { page = film.library ? 'media' : 'home'; film.small = true; },
+  'video-behind'() { film.behind = page === 'video'; if (film.behind) page = 'home'; Object.assign(film, { small: false, playing: true }); player.playing = radio.on = false; },
   'video-touch'() { film.controls = film.controls && Date.now() - film.controls < 4000 ? 0 : Date.now(); }, 'video-lock'() { film.locked = true; film.controls = 0; film.sheet = null; }, 'video-unlock'() { film.locked = false; film.controls = Date.now(); },
   'video-aspect'() { film.aspect = (film.aspect + 1) % 4; film.controls = Date.now(); say(ASPECTS[film.aspect], 'aspect'); }, 'video-sheet'(id) { film.sheet = film.sheet === id ? null : id; film.controls = Date.now(); },
   'video-set'(value, e) { const k = e.dataset.key; film[k] = ['speed', 'size', 'sound'].includes(k) ? +value : value; }, 'video-settings-back'() { page = ui.back ?? 'media'; },
@@ -642,14 +668,14 @@ function videoScreen() {
   return `<div class="film-room">${hidden ? `<div class="hidden-film"><span class="accent">${icon('volume', 72)}</span><b>התמונה מוסתרת בזמן נסיעה. השמע ממשיך.</b>${notDriver()}</div>` : `<canvas data-film width="960" height="540" class="fit${film.aspect}"></canvas>`}<button class="film-touch" data-do="video-touch" aria-label="הצגת הכפתורים"></button>${line}
 ${film.told ? `<div id="told">${icon(film.told.name, 44)}<b dir="${/^[+-]/.test(film.told.text) ? 'ltr' : 'rtl'}">${film.told.text}</b></div>` : ''}
 ${film.locked ? `<div class="unlock">${film.controls && Date.now() - film.controls < 4000 ? btn('ביטול הנעילה', 'unlock', 'video-unlock', 'primary') : ''}</div>` : ''}
-${up ? `<div class="film-top row">${btn(film.library ? 'ספרייה' : 'בית', film.library ? 'back' : 'home', 'video-back')}<div class="film-name grow"><span class="one grow">${v.name}</span><b id="vclock"></b></div>${btn('חלון קטן', 'window', 'video-window')}</div>
+${up ? `<div class="film-top row">${btn(film.library ? 'ספרייה' : 'בית', film.library ? 'back' : 'home', 'video-back')}<div class="film-name grow"><span class="one grow">${v.name}</span><b id="vclock"></b></div>${btn('ניגון ברקע', 'volume', 'video-behind')}${btn('חלון צף', 'window', 'video-window')}</div>
 <div class="film-bar" dir="ltr"><div class="row"><span id="vat"></span><input id="vseek" type="range" min="0" max="${v.length}" value="${v.at}" aria-label="מיקום בקובץ"><span id="vleft"></span></div><div class="row" style="justify-content:space-between"><div class="row" style="gap:8px">${hidden ? '' : key('נעילת המסך', 'lock', 'video-lock') + key('מהירות', 'gauge', 'video-sheet', 'speed', film.sheet === 'speed' ? 'on' : '', SPEEDS[film.speed]) + key('יחס תמונה', 'aspect', 'video-aspect')}</div><div class="row" style="gap:8px">${key('הקודם', 'step_back', 'video-previous')}${key('10 שניות אחורה', 'skip_back', 'video-skip', -10)}${key(film.playing ? 'השהיה' : 'ניגון', film.playing ? 'pause' : 'play', 'video-toggle', '', 'on')}${key('10 שניות קדימה', 'skip_forward', 'video-skip', 10)}${key('הבא', 'step_forward', 'video-next', '', beside(1) ? '' : 'off')}</div><div class="row" style="gap:8px">${hidden ? '' : key('כתוביות', 'subtitles', 'video-sheet', 'texts', film.sheet === 'texts' ? 'on' : '') + key('שמע', 'equalizer', 'video-sheet', 'sound', film.sheet === 'sound' ? 'on' : '') + key('עוד', 'more', 'video-sheet', 'more', film.sheet === 'more' ? 'on' : '')}</div></div></div>` : ''}
 ${film.sheet && up ? `<div class="film-sheet scroll"><div class="row"><span class="big grow">${VIDEO_SHEETS[film.sheet][0]}</span>${only('סגירה', 'close', 'video-sheet', film.sheet, 'chosen-off')}</div>${VIDEO_SHEETS[film.sheet][1]()}</div>` : ''}</div>`;
 }
 function videoSettings() { return `<div class="row">${btn('חזרה', 'back', 'video-settings-back')}<span class="big grow">הגדרות הנגן</span></div><div class="row grow" style="align-items:stretch;min-height:0"><div class="card grow scroll"><h3>ביציאה מהמסך בזמן ניגון</h3>${chips('leaving', AFTER)}<h3>חזרה</h3>${chips('repeat', FILE_LOOP)}<h3>כתוביות</h3>${chips('texts', TEXTS)}<h3>גודל הכתוביות</h3>${chips('size', SIZES)}<h3>צבע האותיות</h3>${tints()}</div><div class="card" style="width:420px"><h3>כך נראות הכתוביות</h3><div class="sample"><span style="font-size:${22 * film.size / 100}px;color:${film.colour}">${film.texts === 'off' ? '' : LINES[film.texts][0]}</span></div></div></div>`; }
 function smallWindow() {
   const v = shownFilm(), hidden = driving();
-  return `<section class="small-film" style="left:${12 + film.x}px;bottom:${60 - film.y}px" aria-label="חלון הסרטון">${hidden ? '' : '<canvas data-film width="480" height="270"></canvas>'}<button class="small-name" data-do="open-video"><span class="accent">${icon('full', 28)}</span><span class="one grow">${v.name}</span></button><div class="keys3 four" dir="ltr">${only('הקודם', 'step_back', 'video-previous')}${only(film.playing ? 'השהיה' : 'ניגון', film.playing ? 'pause' : 'play', 'video-toggle', '', 'main')}${only('הבא', 'step_forward', 'video-next')}${only('סגירת הסרטון', 'close', 'video-close')}</div></section>`;
+  return `<section class="small-film" style="left:${12 + film.x}px;bottom:${60 - film.y}px" aria-label="חלון הסרטון">${hidden ? '' : '<canvas data-film width="480" height="270"></canvas>'}<button class="small-name" data-do="open-video"><span class="accent">${icon('full', 28)}</span><span class="one grow">${v.name}</span></button><div class="keys3 five" dir="ltr">${only('הקודם', 'step_back', 'video-previous')}${only(film.playing ? 'השהיה' : 'ניגון', film.playing ? 'pause' : 'play', 'video-toggle', '', 'main')}${only('הבא', 'step_forward', 'video-next')}${only('ניגון ברקע', 'volume', 'video-behind')}${only('סגירת הסרטון', 'close', 'video-close')}</div></section>`;
 }
 function dragFilm(event) {
   const e = event.target.closest('.small-film'), from = { x: film.x, y: film.y }, high = e.offsetHeight;
@@ -675,13 +701,18 @@ function drawFilm() {
   const canvas = $('[data-film]', unit), v = shownFilm();
   if (canvas && v) draw(canvas, v.film, false, HUES, v.at);
 }
+/** How far the file on the chosen tab of the media panel is. */
+function placed(at) {
+  const bar_ = $('#place'), text = $('#placed');
+  if (bar_ && !bar_.matches(':active')) bar_.value = at;
+  if (bar_ && text) text.textContent = minutes(at);
+}
 /** A moment of the film went by. */
 function watch(passed) {
   const v = shownFilm();
   if (!v) return;
   if (film.playing) { v.at += passed * film.speed; if (v.at >= v.length) return endVideo(); drawFilm(); }
-  const line = $('#mediabar');
-  if (line && (film.playing || !player.playing)) line.style.width = v.at / v.length * 100 + '%';
+  if (settings.media === 'video') placed(v.at);
   if (page !== 'video') return;
   const bar_ = $('#vseek'), up = !!bar_, wanted = !film.locked && (driving() || !!film.sheet || !film.playing || Date.now() - film.controls < 4000), asks = film.locked && Date.now() - film.controls < 4000;
   if (up !== wanted || !!$('.unlock .btn') !== asks) return paint();
@@ -780,8 +811,7 @@ setInterval(() => {
     const bar_ = $('#seek'), text = $('#played');
     if (bar_ && document.activeElement !== bar_) bar_.value = player.at;
     if (text) text.textContent = minutes(player.at);
-    const line = $('#mediabar');
-    if (line && !film.playing) line.style.width = player.at / s.length * 100 + '%';
+    if (settings.media === 'audio') placed(player.at);
   }
   watch(passed);
   const talk = $('#calltime');
@@ -864,6 +894,7 @@ const DO = {
     page = !full && at && Math.min(at.w, at.h) >= 300 ? 'home' : 'waze';
   },
   'waze-close'() { Object.assign(waze, { open: false, target: null }); },
+  log() { ui.log = !ui.log; }, mark() { toast('התקלה סומנה בלוג'); },
   elsewhere(name) { toast(`רק ברכב עצמו: ${name}`); }, turns() { settings.turns = !settings.turns; save(); }, center() { drive.following = true; },
   undo() { settings = history.pop(); ui.message = null; save(); }, reset() { change(USUAL()); },
   part(id) { ui.part = id; }, choose(id) { ui.chosen = id || null; if (id) ui.part = 'panels'; },
@@ -907,7 +938,8 @@ const DO = {
   'contact-new'() { ui.contact = { name: '', number: '' }; }, 'contact-edit'(n) { ui.contact = { ...person(n), old: person(n) }; }, 'contact-close'() { ui.contact = null; },
   'contact-save'() { const { name, number, old } = ui.contact, n = number.replace(/[^\d+*#]/g, ''); if (!name.trim() || !n) return toast('צריך שם ומספר'); data.contacts = [...data.contacts.filter(c => c !== old && c.number !== n), { name: name.trim(), number: n }].sort((a, b) => a.name.localeCompare(b.name, 'he')); if (old) data.favourites = data.favourites.map(f => f === old.number ? n : f); ui.contact = null; },
   'contact-remove'() { const n = ui.contact.old.number; data.contacts = data.contacts.filter(c => c.number !== n); data.favourites = data.favourites.filter(f => f !== n); ui.contact = null; },
-  'media-side'(kind) { settings.media = kind; ui.loud = false; }, 'media-folders'(kind) { Object.assign(ui, { kind, mediaTab: 'places', inside: null, mediaFind: null }); page = 'media'; },
+  'media-side'(kind) { settings.media = kind; ui.loud = false; }, 'panel-song'(i) { start(SONGS[i], songs().filter(x => x.folder === SONGS[i].folder)); page = 'home'; },
+  'media-look'(by) { const kind = settings.media, all = mediaFiles(kind), at = ui.picked[kind] ?? (kind === 'video' ? all.indexOf(offered()) : -1); ui.picked[kind] = at < 0 ? +by > 0 ? 0 : all.length - 1 : (at + +by + all.length) % all.length; }, 'media-folders'(kind) { Object.assign(ui, { kind, mediaTab: 'places', inside: null, mediaFind: null }); page = 'media'; },
   'media-tab'(id) { ui.mediaTab = id; ui.inside = null; }, 'media-in'(key) { ui.inside = key; }, 'media-grid'() { ui.grid = !ui.grid; }, 'media-find'() { ui.mediaFind = ui.mediaFind === null ? '' : null; }, kind(k) { ui.kind = k; ui.inside = null; ui.mediaTab = k === 'audio' ? 'all' : 'progress'; }, scan() { if (scanning) return; scanning = true; setTimeout(() => { scanning = false; paint(); }, 1500); },
   'media-star'(i) { VIDEOS[i].star = !VIDEOS[i].star; }, 'media-seen'(i) { const v = VIDEOS[i]; v.state = v.state === 'seen' ? 'new' : 'seen'; v.at = 0; },
   ...FILM,
@@ -915,7 +947,7 @@ const DO = {
   cruise() { if (drive.nav.stage === 'READY') drive.go(); else drive.cruise(!drive.moving); }, fast() { drive.fast = !drive.fast; }, ring() { if (!call) { call = { number: '0550000102', in: true }; call.timer = setTimeout(() => { if (call && !call.since) { hang(); paint(); } }, 20000); } },
   usb() { usb = !usb; if (!usb && shownFilm()?.drive === 'כונן USB') { closeVideo(); toast('הכונן לא מחובר. המקום בסרטון נשמר.'); } if (!usb && now()?.drive === 'כונן USB') { player.playing = false; toast('הכונן לא מחובר'); } }, gps() { drive.signal(!drive.gps); },
   full() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
-  again() { settings = DEFAULTS(); data = DATA(); history = []; page = 'home'; DO['map-cancel'](); call = null; usb = false; radio.on = false; radio.mhz = 91.1; player.list = []; player.i = -1; player.playing = false; ui.contact = ui.station = null; ui.mediaFind = ui.inside = null; ui.mediaTab = 'progress'; ui.chosen = ui.message = null; ui.loud = ui.looked = ui.asking = ui.arranging = false; Object.assign(passenger, { check: 'WORKS', others: false, exempt: [] }); DO['waze-close'](); ui.app = ''; Object.assign(volume, { level: 14, muted: false }); closeVideo(); Object.assign(film, { x: 0, y: 0, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'window' }); drive.signal(true); drive.fast = false; drive.stop(); drive.nav.home = drive.nav.work = null; drive.nav.recent = []; Object.assign(roads, { map: true, app: 'idle', picture: '21.12.2026', nav: '21.12.2026' }); save(); },
+  again() { settings = DEFAULTS(); data = DATA(); history = []; page = 'home'; DO['map-cancel'](); call = null; usb = false; radio.on = false; radio.mhz = 91.1; player.list = []; player.i = -1; player.playing = false; ui.contact = ui.station = null; ui.mediaFind = ui.inside = null; ui.mediaTab = 'progress'; ui.chosen = ui.message = null; ui.loud = ui.looked = ui.asking = ui.arranging = false; Object.assign(passenger, { check: 'WORKS', others: false, exempt: [] }); DO['waze-close'](); ui.app = ''; Object.assign(volume, { level: 14, muted: false }); closeVideo(); Object.assign(film, { x: 0, y: 0, speed: 1, aspect: 0, texts: 'he', size: 100, colour: '#ffffff', sound: 0, volume: 100, repeat: 'off', leaving: 'sound' }); drive.signal(true); drive.fast = false; drive.stop(); drive.nav.home = drive.nav.work = null; drive.nav.recent = []; Object.assign(roads, { map: true, app: 'idle', picture: '21.12.2026', nav: '21.12.2026' }); save(); },
 };
 
 document.addEventListener('click', event => {
@@ -938,6 +970,7 @@ unit.addEventListener('input', event => {
   if (e.id === 'seek') player.at = +e.value;
   if (e.id === 'vseek') { shownFilm().at = +e.value; film.controls = Date.now(); watch(0); }
   if (e.id === 'vvolume') { film.volume = +e.value; $('#vvolumetext').textContent = film.volume + '%'; }
+  if (e.id === 'place') { if (settings.media === 'video') shownFilm().at = +e.value; else player.at = +e.value; placed(+e.value); }
   if (e.id === 'volume') { volume.level = +e.value; volume.muted = false; stay(); }
   if (e.id === 'app') { ui.app = e.value; paint(); }
   if (e.id === 'mfind') { ui.mediaFind = e.value; paint(); }
